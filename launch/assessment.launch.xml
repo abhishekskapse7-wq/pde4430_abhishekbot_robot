@@ -1,0 +1,12 @@
+<launch>
+  <arg name="spawn_objects" default="false"/>
+
+  <include file="$(find-pkg-share assessment_bay)/launch/assessment_bay.launch.py">
+    <arg name="spawn_objects" value="$(var spawn_objects)"/>
+  </include>
+
+  <node pkg="ros_gz_sim" exec="create" output="screen"
+        args="-world assessment_bay -name abhishekbot
+              -file $(dirname)/../urdf/pde4430_mobile_robot.urdf
+              -x 0 -y -2.6 -z 0.05 -Y 1.5708"/>
+</launch>
