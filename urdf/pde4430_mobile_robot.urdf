@@ -1,0 +1,1203 @@
+<?xml version='1.0' encoding='utf-8'?>
+<robot name="pde4430_mobile_robot">
+  <!-- SI units. Arena dimensions checked against reference commit 6a8a04ce0ef327b3d2464939894e5433eb122c88. -->
+  <!-- Masses are documented engineering estimates, not measurements. Recomputed COM inertias: see mass_assumptions.json and scripts/revise_robot.py. -->
+  <!-- Full U-frame removed. Main scan z=0.260 m, object scan z=0.040 m, jaw underside z=0.048 m at lift=0. Dimensions relative to a level floor. -->
+  <!-- ROS 2 Jazzy / Gazebo Harmonic. Contact gripper; raised gripper and payload can occlude scans. No dynamic simulation validation performed. -->
+  <!-- Default-open gripper: zero joint pose gives 0.260 m pad gap. Both fingers travel INWARD: command 0=open, 0.12=closed (0.020 m gap). -->
+  <material name="body_blue">
+    <color rgba="0.035 0.18 0.32 1" />
+  </material>
+  <material name="cover_white">
+    <color rgba="0.82 0.87 0.89 1" />
+  </material>
+  <material name="rubber">
+    <color rgba="0.025 0.032 0.04 1" />
+  </material>
+  <material name="metal">
+    <color rgba="0.42 0.50 0.56 1" />
+  </material>
+  <material name="dark_metal">
+    <color rgba="0.10 0.14 0.18 1" />
+  </material>
+  <material name="cyan">
+    <color rgba="0.02 0.75 0.82 1" />
+  </material>
+  <material name="orange">
+    <color rgba="1.0 0.36 0.06 1" />
+  </material>
+  <link name="base_footprint" />
+  <joint name="base_footprint_joint" type="fixed">
+    <parent link="base_footprint" />
+    <child link="base_link" />
+    <origin xyz="0 0 0.085" rpy="0 0 0" />
+  </joint>
+  <link name="base_link">
+    <inertial>
+      <origin xyz="-0.0926457853515 0 0.0186909324013" rpy="0 0 0" />
+      <mass value="6.37528885036" />
+      <inertia ixx="0.042607232489" ixy="0" ixz="-0.00049616940528" iyy="0.0431075659394" iyz="0" izz="0.0726535259996" />
+    </inertial>
+    <visual name="chassis_visual">
+      <origin xyz="-0.075 0 0.015" rpy="0 0 0" />
+      <geometry>
+        <box size="0.31 0.26 0.09" />
+      </geometry>
+      <material name="body_blue" />
+    </visual>
+    <collision name="chassis_collision">
+      <origin xyz="-0.075 0 0.015" rpy="0 0 0" />
+      <geometry>
+        <box size="0.31 0.26 0.09" />
+      </geometry>
+    </collision>
+    <visual name="top_cover_visual">
+      <origin xyz="-0.085 0 0.073" rpy="0 0 0" />
+      <geometry>
+        <box size="0.24 0.23 0.026" />
+      </geometry>
+      <material name="cover_white" />
+    </visual>
+    <collision name="top_cover_collision">
+      <origin xyz="-0.085 0 0.073" rpy="0 0 0" />
+      <geometry>
+        <box size="0.24 0.23 0.026" />
+      </geometry>
+    </collision>
+    <visual name="battery_cover_visual">
+      <origin xyz="-0.13 0 0.1" rpy="0 0 0" />
+      <geometry>
+        <box size="0.12 0.14 0.032" />
+      </geometry>
+      <material name="body_blue" />
+    </visual>
+    <collision name="battery_cover_collision">
+      <origin xyz="-0.13 0 0.1" rpy="0 0 0" />
+      <geometry>
+        <box size="0.12 0.14 0.032" />
+      </geometry>
+    </collision>
+    <visual name="rear_bumper_visual">
+      <origin xyz="-0.235 0 0.005" rpy="0 0 0" />
+      <geometry>
+        <box size="0.01 0.27 0.035" />
+      </geometry>
+      <material name="rubber" />
+    </visual>
+    <collision name="rear_bumper_collision">
+      <origin xyz="-0.235 0 0.005" rpy="0 0 0" />
+      <geometry>
+        <box size="0.01 0.27 0.035" />
+      </geometry>
+    </collision>
+    <visual name="drive_axle_visual">
+      <origin xyz="-0.08 0 -0.02" rpy="1.570796327 0 0" />
+      <geometry>
+        <cylinder radius="0.017" length="0.33" />
+      </geometry>
+      <material name="metal" />
+    </visual>
+    <visual name="fender_-1_visual">
+      <origin xyz="-0.08 -0.163 0.059" rpy="0 0 0" />
+      <geometry>
+        <box size="0.16 0.06 0.012" />
+      </geometry>
+      <material name="body_blue" />
+    </visual>
+    <collision name="fender_-1_collision">
+      <origin xyz="-0.08 -0.163 0.059" rpy="0 0 0" />
+      <geometry>
+        <box size="0.16 0.06 0.012" />
+      </geometry>
+    </collision>
+    <visual name="base_link_7_visual">
+      <origin xyz="-0.17 -0.125 0.069" rpy="0 0 0" />
+      <geometry>
+        <box size="0.022 0.018 0.028" />
+      </geometry>
+      <material name="orange" />
+    </visual>
+    <visual name="fender_1_visual">
+      <origin xyz="-0.08 0.163 0.059" rpy="0 0 0" />
+      <geometry>
+        <box size="0.16 0.06 0.012" />
+      </geometry>
+      <material name="body_blue" />
+    </visual>
+    <collision name="fender_1_collision">
+      <origin xyz="-0.08 0.163 0.059" rpy="0 0 0" />
+      <geometry>
+        <box size="0.16 0.06 0.012" />
+      </geometry>
+    </collision>
+    <visual name="base_link_11_visual">
+      <origin xyz="-0.17 0.125 0.069" rpy="0 0 0" />
+      <geometry>
+        <box size="0.022 0.018 0.028" />
+      </geometry>
+      <material name="orange" />
+    </visual>
+    <visual name="lidar_mast_visual">
+      <origin xyz="-0.095 0 0.1275" rpy="0 0 0" />
+      <geometry>
+        <cylinder radius="0.013" length="0.023" />
+      </geometry>
+      <material name="dark_metal" />
+    </visual>
+    <collision name="lidar_mast_collision">
+      <origin xyz="-0.095 0 0.1275" rpy="0 0 0" />
+      <geometry>
+        <cylinder radius="0.013" length="0.023" />
+      </geometry>
+    </collision>
+  </link>
+  <gazebo reference="base_link">
+    <material>Gazebo/Blue</material>
+    <mu1>0.6</mu1>
+    <mu2>0.6</mu2>
+    <kp>100000</kp>
+    <kd>10</kd>
+    <minDepth>0.0002</minDepth>
+    <maxVel>0.1</maxVel>
+    <selfCollide>false</selfCollide>
+  </gazebo>
+  <joint name="left_wheel_joint" type="continuous">
+    <parent link="base_link" />
+    <child link="left_wheel_link" />
+    <origin xyz="-0.08 0.165 -0.02" rpy="0 0 0" />
+    <axis xyz="0 1 0" />
+    <limit effort="8" velocity="12" />
+    <dynamics damping="0.03" friction="0.005" />
+  </joint>
+  <link name="left_wheel_link">
+    <inertial>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <mass value="0.53" />
+      <inertia ixx="0.000640476666667" ixy="0" ixz="0" iyy="0.001169625" iyz="1.0853013736e-13" izz="0.000640476666667" />
+    </inertial>
+    <visual name="left_tire_visual">
+      <origin xyz="0 0 0" rpy="1.570796327 0 0" />
+      <geometry>
+        <cylinder radius="0.065" length="0.035" />
+      </geometry>
+      <material name="rubber" />
+    </visual>
+    <collision name="left_tire_collision">
+      <origin xyz="0 0 0" rpy="1.570796327 0 0" />
+      <geometry>
+        <cylinder radius="0.065" length="0.035" />
+      </geometry>
+    </collision>
+    <visual name="left_hub_visual">
+      <origin xyz="0 0 0" rpy="1.570796327 0 0" />
+      <geometry>
+        <cylinder radius="0.035" length="0.037" />
+      </geometry>
+      <material name="metal" />
+    </visual>
+    <visual name="left_wheel_link_3_visual">
+      <origin xyz="0 0 0" rpy="1.570796327 0 0" />
+      <geometry>
+        <cylinder radius="0.015" length="0.039" />
+      </geometry>
+      <material name="cyan" />
+    </visual>
+    <visual name="left_wheel_link_4_visual">
+      <origin xyz="0 0 0.061" rpy="0 0 0" />
+      <geometry>
+        <box size="0.004 0.03395 0.006" />
+      </geometry>
+      <material name="dark_metal" />
+    </visual>
+    <visual name="left_wheel_link_5_visual">
+      <origin xyz="0.01885003666 0 0.05801444749" rpy="0 0.3141592654 0" />
+      <geometry>
+        <box size="0.004 0.03395 0.006" />
+      </geometry>
+      <material name="dark_metal" />
+    </visual>
+    <visual name="left_wheel_link_6_visual">
+      <origin xyz="0.03585490039 0 0.04935003666" rpy="0 0.6283185307 0" />
+      <geometry>
+        <box size="0.004 0.03395 0.006" />
+      </geometry>
+      <material name="dark_metal" />
+    </visual>
+    <visual name="left_wheel_link_7_visual">
+      <origin xyz="0.04935003666 0 0.03585490039" rpy="0 0.9424777961 0" />
+      <geometry>
+        <box size="0.004 0.03395 0.006" />
+      </geometry>
+      <material name="dark_metal" />
+    </visual>
+    <visual name="left_wheel_link_8_visual">
+      <origin xyz="0.05801444749 0 0.01885003666" rpy="0 1.256637061 0" />
+      <geometry>
+        <box size="0.004 0.03395 0.006" />
+      </geometry>
+      <material name="dark_metal" />
+    </visual>
+    <visual name="left_wheel_link_9_visual">
+      <origin xyz="0.061 0 3.735172737e-18" rpy="0 1.570796327 0" />
+      <geometry>
+        <box size="0.004 0.03395 0.006" />
+      </geometry>
+      <material name="dark_metal" />
+    </visual>
+    <visual name="left_wheel_link_10_visual">
+      <origin xyz="0.05801444749 0 -0.01885003666" rpy="0 1.884955592 0" />
+      <geometry>
+        <box size="0.004 0.03395 0.006" />
+      </geometry>
+      <material name="dark_metal" />
+    </visual>
+    <visual name="left_wheel_link_11_visual">
+      <origin xyz="0.04935003666 0 -0.03585490039" rpy="0 2.199114858 0" />
+      <geometry>
+        <box size="0.004 0.03395 0.006" />
+      </geometry>
+      <material name="dark_metal" />
+    </visual>
+    <visual name="left_wheel_link_12_visual">
+      <origin xyz="0.03585490039 0 -0.04935003666" rpy="0 2.513274123 0" />
+      <geometry>
+        <box size="0.004 0.03395 0.006" />
+      </geometry>
+      <material name="dark_metal" />
+    </visual>
+    <visual name="left_wheel_link_13_visual">
+      <origin xyz="0.01885003666 0 -0.05801444749" rpy="0 2.827433388 0" />
+      <geometry>
+        <box size="0.004 0.03395 0.006" />
+      </geometry>
+      <material name="dark_metal" />
+    </visual>
+    <visual name="left_wheel_link_14_visual">
+      <origin xyz="7.470345475e-18 0 -0.061" rpy="0 3.141592654 0" />
+      <geometry>
+        <box size="0.004 0.03395 0.006" />
+      </geometry>
+      <material name="dark_metal" />
+    </visual>
+    <visual name="left_wheel_link_15_visual">
+      <origin xyz="-0.01885003666 0 -0.05801444749" rpy="0 3.455751919 0" />
+      <geometry>
+        <box size="0.004 0.03395 0.006" />
+      </geometry>
+      <material name="dark_metal" />
+    </visual>
+    <visual name="left_wheel_link_16_visual">
+      <origin xyz="-0.03585490039 0 -0.04935003666" rpy="0 3.769911184 0" />
+      <geometry>
+        <box size="0.004 0.03395 0.006" />
+      </geometry>
+      <material name="dark_metal" />
+    </visual>
+    <visual name="left_wheel_link_17_visual">
+      <origin xyz="-0.04935003666 0 -0.03585490039" rpy="0 4.08407045 0" />
+      <geometry>
+        <box size="0.004 0.03395 0.006" />
+      </geometry>
+      <material name="dark_metal" />
+    </visual>
+    <visual name="left_wheel_link_18_visual">
+      <origin xyz="-0.05801444749 0 -0.01885003666" rpy="0 4.398229715 0" />
+      <geometry>
+        <box size="0.004 0.03395 0.006" />
+      </geometry>
+      <material name="dark_metal" />
+    </visual>
+    <visual name="left_wheel_link_19_visual">
+      <origin xyz="-0.061 0 -1.120551821e-17" rpy="0 4.71238898 0" />
+      <geometry>
+        <box size="0.004 0.03395 0.006" />
+      </geometry>
+      <material name="dark_metal" />
+    </visual>
+    <visual name="left_wheel_link_20_visual">
+      <origin xyz="-0.05801444749 0 0.01885003666" rpy="0 5.026548246 0" />
+      <geometry>
+        <box size="0.004 0.03395 0.006" />
+      </geometry>
+      <material name="dark_metal" />
+    </visual>
+    <visual name="left_wheel_link_21_visual">
+      <origin xyz="-0.04935003666 0 0.03585490039" rpy="0 5.340707511 0" />
+      <geometry>
+        <box size="0.004 0.03395 0.006" />
+      </geometry>
+      <material name="dark_metal" />
+    </visual>
+    <visual name="left_wheel_link_22_visual">
+      <origin xyz="-0.03585490039 0 0.04935003666" rpy="0 5.654866776 0" />
+      <geometry>
+        <box size="0.004 0.03395 0.006" />
+      </geometry>
+      <material name="dark_metal" />
+    </visual>
+    <visual name="left_wheel_link_23_visual">
+      <origin xyz="-0.01885003666 0 0.05801444749" rpy="0 5.969026042 0" />
+      <geometry>
+        <box size="0.004 0.03395 0.006" />
+      </geometry>
+      <material name="dark_metal" />
+    </visual>
+  </link>
+  <gazebo reference="left_wheel_link">
+    <material>Gazebo/Black</material>
+    <mu1>1</mu1>
+    <mu2>1</mu2>
+    <kp>100000</kp>
+    <kd>10</kd>
+    <minDepth>0.0002</minDepth>
+    <maxVel>0.1</maxVel>
+    <selfCollide>false</selfCollide>
+  </gazebo>
+  <joint name="right_wheel_joint" type="continuous">
+    <parent link="base_link" />
+    <child link="right_wheel_link" />
+    <origin xyz="-0.08 -0.165 -0.02" rpy="0 0 0" />
+    <axis xyz="0 1 0" />
+    <limit effort="8" velocity="12" />
+    <dynamics damping="0.03" friction="0.005" />
+  </joint>
+  <link name="right_wheel_link">
+    <inertial>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <mass value="0.53" />
+      <inertia ixx="0.000640476666667" ixy="0" ixz="0" iyy="0.001169625" iyz="1.0853013736e-13" izz="0.000640476666667" />
+    </inertial>
+    <visual name="right_tire_visual">
+      <origin xyz="0 0 0" rpy="1.570796327 0 0" />
+      <geometry>
+        <cylinder radius="0.065" length="0.035" />
+      </geometry>
+      <material name="rubber" />
+    </visual>
+    <collision name="right_tire_collision">
+      <origin xyz="0 0 0" rpy="1.570796327 0 0" />
+      <geometry>
+        <cylinder radius="0.065" length="0.035" />
+      </geometry>
+    </collision>
+    <visual name="right_hub_visual">
+      <origin xyz="0 0 0" rpy="1.570796327 0 0" />
+      <geometry>
+        <cylinder radius="0.035" length="0.037" />
+      </geometry>
+      <material name="metal" />
+    </visual>
+    <visual name="right_wheel_link_3_visual">
+      <origin xyz="0 0 0" rpy="1.570796327 0 0" />
+      <geometry>
+        <cylinder radius="0.015" length="0.039" />
+      </geometry>
+      <material name="cyan" />
+    </visual>
+    <visual name="right_wheel_link_4_visual">
+      <origin xyz="0 0 0.061" rpy="0 0 0" />
+      <geometry>
+        <box size="0.004 0.03395 0.006" />
+      </geometry>
+      <material name="dark_metal" />
+    </visual>
+    <visual name="right_wheel_link_5_visual">
+      <origin xyz="0.01885003666 0 0.05801444749" rpy="0 0.3141592654 0" />
+      <geometry>
+        <box size="0.004 0.03395 0.006" />
+      </geometry>
+      <material name="dark_metal" />
+    </visual>
+    <visual name="right_wheel_link_6_visual">
+      <origin xyz="0.03585490039 0 0.04935003666" rpy="0 0.6283185307 0" />
+      <geometry>
+        <box size="0.004 0.03395 0.006" />
+      </geometry>
+      <material name="dark_metal" />
+    </visual>
+    <visual name="right_wheel_link_7_visual">
+      <origin xyz="0.04935003666 0 0.03585490039" rpy="0 0.9424777961 0" />
+      <geometry>
+        <box size="0.004 0.03395 0.006" />
+      </geometry>
+      <material name="dark_metal" />
+    </visual>
+    <visual name="right_wheel_link_8_visual">
+      <origin xyz="0.05801444749 0 0.01885003666" rpy="0 1.256637061 0" />
+      <geometry>
+        <box size="0.004 0.03395 0.006" />
+      </geometry>
+      <material name="dark_metal" />
+    </visual>
+    <visual name="right_wheel_link_9_visual">
+      <origin xyz="0.061 0 3.735172737e-18" rpy="0 1.570796327 0" />
+      <geometry>
+        <box size="0.004 0.03395 0.006" />
+      </geometry>
+      <material name="dark_metal" />
+    </visual>
+    <visual name="right_wheel_link_10_visual">
+      <origin xyz="0.05801444749 0 -0.01885003666" rpy="0 1.884955592 0" />
+      <geometry>
+        <box size="0.004 0.03395 0.006" />
+      </geometry>
+      <material name="dark_metal" />
+    </visual>
+    <visual name="right_wheel_link_11_visual">
+      <origin xyz="0.04935003666 0 -0.03585490039" rpy="0 2.199114858 0" />
+      <geometry>
+        <box size="0.004 0.03395 0.006" />
+      </geometry>
+      <material name="dark_metal" />
+    </visual>
+    <visual name="right_wheel_link_12_visual">
+      <origin xyz="0.03585490039 0 -0.04935003666" rpy="0 2.513274123 0" />
+      <geometry>
+        <box size="0.004 0.03395 0.006" />
+      </geometry>
+      <material name="dark_metal" />
+    </visual>
+    <visual name="right_wheel_link_13_visual">
+      <origin xyz="0.01885003666 0 -0.05801444749" rpy="0 2.827433388 0" />
+      <geometry>
+        <box size="0.004 0.03395 0.006" />
+      </geometry>
+      <material name="dark_metal" />
+    </visual>
+    <visual name="right_wheel_link_14_visual">
+      <origin xyz="7.470345475e-18 0 -0.061" rpy="0 3.141592654 0" />
+      <geometry>
+        <box size="0.004 0.03395 0.006" />
+      </geometry>
+      <material name="dark_metal" />
+    </visual>
+    <visual name="right_wheel_link_15_visual">
+      <origin xyz="-0.01885003666 0 -0.05801444749" rpy="0 3.455751919 0" />
+      <geometry>
+        <box size="0.004 0.03395 0.006" />
+      </geometry>
+      <material name="dark_metal" />
+    </visual>
+    <visual name="right_wheel_link_16_visual">
+      <origin xyz="-0.03585490039 0 -0.04935003666" rpy="0 3.769911184 0" />
+      <geometry>
+        <box size="0.004 0.03395 0.006" />
+      </geometry>
+      <material name="dark_metal" />
+    </visual>
+    <visual name="right_wheel_link_17_visual">
+      <origin xyz="-0.04935003666 0 -0.03585490039" rpy="0 4.08407045 0" />
+      <geometry>
+        <box size="0.004 0.03395 0.006" />
+      </geometry>
+      <material name="dark_metal" />
+    </visual>
+    <visual name="right_wheel_link_18_visual">
+      <origin xyz="-0.05801444749 0 -0.01885003666" rpy="0 4.398229715 0" />
+      <geometry>
+        <box size="0.004 0.03395 0.006" />
+      </geometry>
+      <material name="dark_metal" />
+    </visual>
+    <visual name="right_wheel_link_19_visual">
+      <origin xyz="-0.061 0 -1.120551821e-17" rpy="0 4.71238898 0" />
+      <geometry>
+        <box size="0.004 0.03395 0.006" />
+      </geometry>
+      <material name="dark_metal" />
+    </visual>
+    <visual name="right_wheel_link_20_visual">
+      <origin xyz="-0.05801444749 0 0.01885003666" rpy="0 5.026548246 0" />
+      <geometry>
+        <box size="0.004 0.03395 0.006" />
+      </geometry>
+      <material name="dark_metal" />
+    </visual>
+    <visual name="right_wheel_link_21_visual">
+      <origin xyz="-0.04935003666 0 0.03585490039" rpy="0 5.340707511 0" />
+      <geometry>
+        <box size="0.004 0.03395 0.006" />
+      </geometry>
+      <material name="dark_metal" />
+    </visual>
+    <visual name="right_wheel_link_22_visual">
+      <origin xyz="-0.03585490039 0 0.04935003666" rpy="0 5.654866776 0" />
+      <geometry>
+        <box size="0.004 0.03395 0.006" />
+      </geometry>
+      <material name="dark_metal" />
+    </visual>
+    <visual name="right_wheel_link_23_visual">
+      <origin xyz="-0.01885003666 0 0.05801444749" rpy="0 5.969026042 0" />
+      <geometry>
+        <box size="0.004 0.03395 0.006" />
+      </geometry>
+      <material name="dark_metal" />
+    </visual>
+  </link>
+  <gazebo reference="right_wheel_link">
+    <material>Gazebo/Black</material>
+    <mu1>1</mu1>
+    <mu2>1</mu2>
+    <kp>100000</kp>
+    <kd>10</kd>
+    <minDepth>0.0002</minDepth>
+    <maxVel>0.1</maxVel>
+    <selfCollide>false</selfCollide>
+  </gazebo>
+  <joint name="rear_caster_swivel_joint" type="continuous">
+    <parent link="base_link" />
+    <child link="rear_caster_swivel_link" />
+    <origin xyz="-0.19 0 -0.025" rpy="0 0 0" />
+    <axis xyz="0 0 1" />
+    <limit effort="0.3" velocity="30" />
+    <dynamics damping="0.004" friction="0.001" />
+  </joint>
+  <link name="rear_caster_swivel_link">
+    <inertial>
+      <origin xyz="-0.0075 0 -0.0085" rpy="0 0 0" />
+      <mass value="0.1" />
+      <inertia ixx="3.64e-05" ixy="0" ixz="-4.625e-06" iyy="3.3225e-05" iyz="0" izz="2.32083333333e-05" />
+    </inertial>
+    <visual name="rear_caster_swivel_link_1_visual">
+      <origin xyz="0 0 0.01" rpy="0 0 0" />
+      <geometry>
+        <cylinder radius="0.01" length="0.02" />
+      </geometry>
+      <material name="metal" />
+    </visual>
+    <collision name="rear_caster_swivel_link_1_collision">
+      <origin xyz="0 0 0.01" rpy="0 0 0" />
+      <geometry>
+        <cylinder radius="0.01" length="0.02" />
+      </geometry>
+    </collision>
+    <visual name="rear_caster_swivel_link_2_visual">
+      <origin xyz="-0.01 0 -0.002" rpy="0 0 0" />
+      <geometry>
+        <box size="0.036 0.036 0.008" />
+      </geometry>
+      <material name="dark_metal" />
+    </visual>
+    <collision name="rear_caster_swivel_link_2_collision">
+      <origin xyz="-0.01 0 -0.002" rpy="0 0 0" />
+      <geometry>
+        <box size="0.036 0.036 0.008" />
+      </geometry>
+    </collision>
+    <visual name="rear_caster_swivel_link_3_visual">
+      <origin xyz="-0.01 -0.014 -0.021" rpy="0 0 0" />
+      <geometry>
+        <box size="0.034 0.004 0.034" />
+      </geometry>
+      <material name="metal" />
+    </visual>
+    <collision name="rear_caster_swivel_link_3_collision">
+      <origin xyz="-0.01 -0.014 -0.021" rpy="0 0 0" />
+      <geometry>
+        <box size="0.034 0.004 0.034" />
+      </geometry>
+    </collision>
+    <visual name="rear_caster_swivel_link_4_visual">
+      <origin xyz="-0.01 0.014 -0.021" rpy="0 0 0" />
+      <geometry>
+        <box size="0.034 0.004 0.034" />
+      </geometry>
+      <material name="metal" />
+    </visual>
+    <collision name="rear_caster_swivel_link_4_collision">
+      <origin xyz="-0.01 0.014 -0.021" rpy="0 0 0" />
+      <geometry>
+        <box size="0.034 0.004 0.034" />
+      </geometry>
+    </collision>
+  </link>
+  <joint name="rear_caster_wheel_joint" type="continuous">
+    <parent link="rear_caster_swivel_link" />
+    <child link="rear_caster_wheel_link" />
+    <origin xyz="-0.01 0 -0.035" rpy="0 0 0" />
+    <axis xyz="0 1 0" />
+    <limit effort="0.3" velocity="40" />
+    <dynamics damping="0.001" friction="0.0001" />
+  </joint>
+  <link name="rear_caster_wheel_link">
+    <inertial>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <mass value="0.075" />
+      <inertia ixx="1.374375e-05" ixy="0" ixz="0" iyy="2.34375e-05" iyz="1.98822136017e-15" izz="1.374375e-05" />
+    </inertial>
+    <visual name="rear_caster_wheel_link_1_visual">
+      <origin xyz="0 0 0" rpy="1.570796327 0 0" />
+      <geometry>
+        <cylinder radius="0.025" length="0.018" />
+      </geometry>
+      <material name="rubber" />
+    </visual>
+    <collision name="rear_caster_wheel_link_1_collision">
+      <origin xyz="0 0 0" rpy="1.570796327 0 0" />
+      <geometry>
+        <cylinder radius="0.025" length="0.018" />
+      </geometry>
+    </collision>
+  </link>
+  <gazebo reference="rear_caster_swivel_link">
+    <material>Gazebo/Grey</material>
+    <mu1>0.5</mu1>
+    <mu2>0.5</mu2>
+    <kp>100000</kp>
+    <kd>10</kd>
+    <minDepth>0.0002</minDepth>
+    <maxVel>0.1</maxVel>
+    <selfCollide>false</selfCollide>
+  </gazebo>
+  <gazebo reference="rear_caster_wheel_link">
+    <material>Gazebo/Black</material>
+    <mu1>0.8</mu1>
+    <mu2>0.8</mu2>
+    <kp>100000</kp>
+    <kd>10</kd>
+    <minDepth>0.0002</minDepth>
+    <maxVel>0.1</maxVel>
+    <selfCollide>false</selfCollide>
+  </gazebo>
+  <joint name="front_caster_swivel_joint" type="continuous">
+    <parent link="base_link" />
+    <child link="front_caster_swivel_link" />
+    <origin xyz="0.045 0 -0.025" rpy="0 0 0" />
+    <axis xyz="0 0 1" />
+    <limit effort="0.3" velocity="30" />
+    <dynamics damping="0.004" friction="0.001" />
+  </joint>
+  <link name="front_caster_swivel_link">
+    <inertial>
+      <origin xyz="-0.0075 0 -0.0085" rpy="0 0 0" />
+      <mass value="0.1" />
+      <inertia ixx="3.64e-05" ixy="0" ixz="-4.625e-06" iyy="3.3225e-05" iyz="0" izz="2.32083333333e-05" />
+    </inertial>
+    <visual name="front_caster_swivel_link_1_visual">
+      <origin xyz="0 0 0.01" rpy="0 0 0" />
+      <geometry>
+        <cylinder radius="0.01" length="0.02" />
+      </geometry>
+      <material name="metal" />
+    </visual>
+    <collision name="front_caster_swivel_link_1_collision">
+      <origin xyz="0 0 0.01" rpy="0 0 0" />
+      <geometry>
+        <cylinder radius="0.01" length="0.02" />
+      </geometry>
+    </collision>
+    <visual name="front_caster_swivel_link_2_visual">
+      <origin xyz="-0.01 0 -0.002" rpy="0 0 0" />
+      <geometry>
+        <box size="0.036 0.036 0.008" />
+      </geometry>
+      <material name="dark_metal" />
+    </visual>
+    <collision name="front_caster_swivel_link_2_collision">
+      <origin xyz="-0.01 0 -0.002" rpy="0 0 0" />
+      <geometry>
+        <box size="0.036 0.036 0.008" />
+      </geometry>
+    </collision>
+    <visual name="front_caster_swivel_link_3_visual">
+      <origin xyz="-0.01 -0.014 -0.021" rpy="0 0 0" />
+      <geometry>
+        <box size="0.034 0.004 0.034" />
+      </geometry>
+      <material name="metal" />
+    </visual>
+    <collision name="front_caster_swivel_link_3_collision">
+      <origin xyz="-0.01 -0.014 -0.021" rpy="0 0 0" />
+      <geometry>
+        <box size="0.034 0.004 0.034" />
+      </geometry>
+    </collision>
+    <visual name="front_caster_swivel_link_4_visual">
+      <origin xyz="-0.01 0.014 -0.021" rpy="0 0 0" />
+      <geometry>
+        <box size="0.034 0.004 0.034" />
+      </geometry>
+      <material name="metal" />
+    </visual>
+    <collision name="front_caster_swivel_link_4_collision">
+      <origin xyz="-0.01 0.014 -0.021" rpy="0 0 0" />
+      <geometry>
+        <box size="0.034 0.004 0.034" />
+      </geometry>
+    </collision>
+  </link>
+  <joint name="front_caster_wheel_joint" type="continuous">
+    <parent link="front_caster_swivel_link" />
+    <child link="front_caster_wheel_link" />
+    <origin xyz="-0.01 0 -0.035" rpy="0 0 0" />
+    <axis xyz="0 1 0" />
+    <limit effort="0.3" velocity="40" />
+    <dynamics damping="0.001" friction="0.0001" />
+  </joint>
+  <link name="front_caster_wheel_link">
+    <inertial>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <mass value="0.075" />
+      <inertia ixx="1.374375e-05" ixy="0" ixz="0" iyy="2.34375e-05" iyz="1.98822136017e-15" izz="1.374375e-05" />
+    </inertial>
+    <visual name="front_caster_wheel_link_1_visual">
+      <origin xyz="0 0 0" rpy="1.570796327 0 0" />
+      <geometry>
+        <cylinder radius="0.025" length="0.018" />
+      </geometry>
+      <material name="rubber" />
+    </visual>
+    <collision name="front_caster_wheel_link_1_collision">
+      <origin xyz="0 0 0" rpy="1.570796327 0 0" />
+      <geometry>
+        <cylinder radius="0.025" length="0.018" />
+      </geometry>
+    </collision>
+  </link>
+  <gazebo reference="front_caster_swivel_link">
+    <material>Gazebo/Grey</material>
+    <mu1>0.5</mu1>
+    <mu2>0.5</mu2>
+    <kp>100000</kp>
+    <kd>10</kd>
+    <minDepth>0.0002</minDepth>
+    <maxVel>0.1</maxVel>
+    <selfCollide>false</selfCollide>
+  </gazebo>
+  <gazebo reference="front_caster_wheel_link">
+    <material>Gazebo/Black</material>
+    <mu1>0.8</mu1>
+    <mu2>0.8</mu2>
+    <kp>100000</kp>
+    <kd>10</kd>
+    <minDepth>0.0002</minDepth>
+    <maxVel>0.1</maxVel>
+    <selfCollide>false</selfCollide>
+  </gazebo>
+  <joint name="gripper_lift_joint" type="prismatic">
+    <parent link="base_link" />
+    <child link="gripper_carriage_link" />
+    <origin xyz="0.078 0 0.005" rpy="0 0 0" />
+    <axis xyz="0 0 1" />
+    <limit effort="80" velocity="0.1" lower="0" upper="0.12" />
+    <dynamics damping="3" friction="0.2" />
+  </joint>
+  <link name="gripper_carriage_link">
+    <inertial>
+      <origin xyz="-0.00580862983228 0 0.123228948653" rpy="0 0 0" />
+      <mass value="0.455157253318" />
+      <inertia ixx="0.00349304531049" ixy="0" ixz="-2.1756023606e-05" iyy="0.000125504616306" iyz="-4.60613585569e-13" izz="0.00345981810558" />
+    </inertial>
+    <visual name="gripper_crossbar_visual">
+      <origin xyz="-0.017 0 0.115" rpy="0 0 0" />
+      <geometry>
+        <box size="0.026 0.3 0.026" />
+      </geometry>
+      <material name="body_blue" />
+    </visual>
+    <collision name="gripper_crossbar_collision">
+      <origin xyz="-0.017 0 0.115" rpy="0 0 0" />
+      <geometry>
+        <box size="0.026 0.3 0.026" />
+      </geometry>
+    </collision>
+    <visual name="jaw_slide_rail_0.115_visual">
+      <origin xyz="0 0 0.115" rpy="1.570796327 0 0" />
+      <geometry>
+        <cylinder radius="0.0045" length="0.3" />
+      </geometry>
+      <material name="metal" />
+    </visual>
+    <visual name="jaw_slide_rail_0.14_visual">
+      <origin xyz="0 0 0.14" rpy="1.570796327 0 0" />
+      <geometry>
+        <cylinder radius="0.0045" length="0.3" />
+      </geometry>
+      <material name="metal" />
+    </visual>
+  </link>
+  <gazebo reference="gripper_carriage_link">
+    <material>Gazebo/Blue</material>
+    <mu1>0.6</mu1>
+    <mu2>0.6</mu2>
+    <kp>100000</kp>
+    <kd>10</kd>
+    <minDepth>0.0002</minDepth>
+    <maxVel>0.1</maxVel>
+    <selfCollide>false</selfCollide>
+  </gazebo>
+  <joint name="left_finger_joint" type="prismatic">
+    <parent link="gripper_carriage_link" />
+    <child link="left_finger_link" />
+    <origin xyz="0 0.139 0" rpy="0 0 0" />
+    <axis xyz="0 -1 0" />
+    <limit effort="30" velocity="0.12" lower="0" upper="0.12" />
+    <dynamics damping="0.8" friction="0.05" />
+  </joint>
+  <link name="left_finger_link">
+    <inertial>
+      <origin xyz="0.0774914109245 -0.000289905423663 0.0359034935341" rpy="0 0 0" />
+      <mass value="0.373032" />
+      <inertia ixx="0.000973977868235" ixy="1.56901685698e-06" ixz="0.000424142877207" iyy="0.00191037803625" iyz="-1.93615540475e-06" izz="0.000972179172948" />
+    </inertial>
+    <visual name="left_finger_backing_visual">
+      <origin xyz="0.092 0.002 0.018" rpy="0 0 0" />
+      <geometry>
+        <box size="0.15 0.014 0.12" />
+      </geometry>
+      <material name="metal" />
+    </visual>
+    <collision name="left_finger_backing_collision">
+      <origin xyz="0.092 0.002 0.018" rpy="0 0 0" />
+      <geometry>
+        <box size="0.15 0.014 0.12" />
+      </geometry>
+    </collision>
+    <visual name="left_contact_pad_visual">
+      <origin xyz="0.092 -0.007 0.018" rpy="0 0 0" />
+      <geometry>
+        <box size="0.15 0.004 0.12" />
+      </geometry>
+      <material name="rubber" />
+    </visual>
+    <collision name="left_contact_pad_collision">
+      <origin xyz="0.092 -0.007 0.018" rpy="0 0 0" />
+      <geometry>
+        <box size="0.15 0.004 0.12" />
+      </geometry>
+    </collision>
+    <visual name="left_riser_visual">
+      <origin xyz="0.025 0 0.087" rpy="0 0 0" />
+      <geometry>
+        <box size="0.02 0.018 0.07" />
+      </geometry>
+      <material name="metal" />
+    </visual>
+    <collision name="left_riser_collision">
+      <origin xyz="0.025 0 0.087" rpy="0 0 0" />
+      <geometry>
+        <box size="0.02 0.018 0.07" />
+      </geometry>
+    </collision>
+    <visual name="left_slider_housing_visual">
+      <origin xyz="0.01 0 0.127" rpy="0 0 0" />
+      <geometry>
+        <box size="0.02 0.035 0.05" />
+      </geometry>
+      <material name="orange" />
+    </visual>
+  </link>
+  <gazebo reference="left_finger_link">
+    <material>Gazebo/Grey</material>
+    <mu1>1.3</mu1>
+    <mu2>1.3</mu2>
+    <kp>80000</kp>
+    <kd>15</kd>
+    <minDepth>0.0002</minDepth>
+    <maxVel>0.1</maxVel>
+    <selfCollide>false</selfCollide>
+  </gazebo>
+  <joint name="right_finger_joint" type="prismatic">
+    <parent link="gripper_carriage_link" />
+    <child link="right_finger_link" />
+    <origin xyz="0 -0.139 0" rpy="0 0 0" />
+    <axis xyz="0 1 0" />
+    <limit effort="30" velocity="0.12" lower="0" upper="0.12" />
+    <dynamics damping="0.8" friction="0.05" />
+  </joint>
+  <link name="right_finger_link">
+    <inertial>
+      <origin xyz="0.0774914109245 0.000289905423663 0.0359034935341" rpy="0 0 0" />
+      <mass value="0.373032" />
+      <inertia ixx="0.000973977868235" ixy="-1.56901685698e-06" ixz="0.000424142877207" iyy="0.00191037803625" iyz="1.93615540475e-06" izz="0.000972179172948" />
+    </inertial>
+    <visual name="right_finger_backing_visual">
+      <origin xyz="0.092 -0.002 0.018" rpy="0 0 0" />
+      <geometry>
+        <box size="0.15 0.014 0.12" />
+      </geometry>
+      <material name="metal" />
+    </visual>
+    <collision name="right_finger_backing_collision">
+      <origin xyz="0.092 -0.002 0.018" rpy="0 0 0" />
+      <geometry>
+        <box size="0.15 0.014 0.12" />
+      </geometry>
+    </collision>
+    <visual name="right_contact_pad_visual">
+      <origin xyz="0.092 0.007 0.018" rpy="0 0 0" />
+      <geometry>
+        <box size="0.15 0.004 0.12" />
+      </geometry>
+      <material name="rubber" />
+    </visual>
+    <collision name="right_contact_pad_collision">
+      <origin xyz="0.092 0.007 0.018" rpy="0 0 0" />
+      <geometry>
+        <box size="0.15 0.004 0.12" />
+      </geometry>
+    </collision>
+    <visual name="right_riser_visual">
+      <origin xyz="0.025 0 0.087" rpy="0 0 0" />
+      <geometry>
+        <box size="0.02 0.018 0.07" />
+      </geometry>
+      <material name="metal" />
+    </visual>
+    <collision name="right_riser_collision">
+      <origin xyz="0.025 0 0.087" rpy="0 0 0" />
+      <geometry>
+        <box size="0.02 0.018 0.07" />
+      </geometry>
+    </collision>
+    <visual name="right_slider_housing_visual">
+      <origin xyz="0.01 0 0.127" rpy="0 0 0" />
+      <geometry>
+        <box size="0.02 0.035 0.05" />
+      </geometry>
+      <material name="orange" />
+    </visual>
+  </link>
+  <gazebo reference="right_finger_link">
+    <material>Gazebo/Grey</material>
+    <mu1>1.3</mu1>
+    <mu2>1.3</mu2>
+    <kp>80000</kp>
+    <kd>15</kd>
+    <minDepth>0.0002</minDepth>
+    <maxVel>0.1</maxVel>
+    <selfCollide>false</selfCollide>
+  </gazebo>
+  <joint name="lidar_joint" type="fixed">
+    <parent link="base_link" />
+    <child link="lidar_link" />
+    <origin xyz="-0.095 0 0.175" rpy="0 0 0" />
+  </joint>
+  <link name="lidar_link">
+    <inertial>
+      <origin xyz="0 0 -0.02" rpy="0 0 0" />
+      <mass value="0.18" />
+      <inertia ixx="6.4365e-05" ixy="0" ixz="0" iyy="6.4365e-05" iyz="0" izz="9.801e-05" />
+    </inertial>
+    <visual name="navigation_lidar_body_visual">
+      <origin xyz="0 0 -0.02" rpy="0 0 0" />
+      <geometry>
+        <cylinder radius="0.033" length="0.032" />
+      </geometry>
+      <material name="dark_metal" />
+    </visual>
+    <collision name="navigation_lidar_body_collision">
+      <origin xyz="0 0 -0.02" rpy="0 0 0" />
+      <geometry>
+        <cylinder radius="0.033" length="0.032" />
+      </geometry>
+    </collision>
+    <visual name="lidar_link_2_visual">
+      <origin xyz="0 0 -0.013" rpy="0 0 0" />
+      <geometry>
+        <cylinder radius="0.0335" length="0.006" />
+      </geometry>
+      <material name="cyan" />
+    </visual>
+    <visual name="lidar_link_3_visual">
+      <origin xyz="0 0 -0.0045" rpy="0 0 0" />
+      <geometry>
+        <cylinder radius="0.028" length="0.003" />
+      </geometry>
+      <material name="rubber" />
+    </visual>
+  </link>
+  <gazebo reference="lidar_link">
+    <material>Gazebo/Black</material>
+    <mu1>0.5</mu1>
+    <mu2>0.5</mu2>
+    <kp>100000</kp>
+    <kd>10</kd>
+    <minDepth>0.0002</minDepth>
+    <maxVel>0.1</maxVel>
+    <selfCollide>false</selfCollide>
+  </gazebo>
+  <joint name="object_lidar_joint" type="fixed">
+    <parent link="base_link" />
+    <child link="object_lidar_link" />
+    <origin xyz="0.083 0 -0.045" rpy="0 0 0" />
+  </joint>
+  <link name="object_lidar_link">
+    <inertial>
+      <origin xyz="0 0 -0.009" rpy="0 0 0" />
+      <mass value="0.035" />
+      <inertia ixx="1.13166666667e-06" ixy="0" ixz="0" iyy="1.13166666667e-06" iyz="0" izz="1.12e-06" />
+    </inertial>
+    <visual name="object_lidar_body_visual">
+      <origin xyz="0 0 -0.009" rpy="0 0 0" />
+      <geometry>
+        <cylinder radius="0.008" length="0.014" />
+      </geometry>
+      <material name="dark_metal" />
+    </visual>
+    <collision name="object_lidar_body_collision">
+      <origin xyz="0 0 -0.009" rpy="0 0 0" />
+      <geometry>
+        <cylinder radius="0.008" length="0.014" />
+      </geometry>
+    </collision>
+    <visual name="object_lidar_link_2_visual">
+      <origin xyz="0 0 -0.003" rpy="0 0 0" />
+      <geometry>
+        <cylinder radius="0.0085" length="0.003" />
+      </geometry>
+      <material name="cyan" />
+    </visual>
+  </link>
+  <gazebo reference="object_lidar_link">
+    <material>Gazebo/Black</material>
+    <mu1>0.5</mu1>
+    <mu2>0.5</mu2>
+    <kp>100000</kp>
+    <kd>10</kd>
+    <minDepth>0.0002</minDepth>
+    <maxVel>0.1</maxVel>
+    <selfCollide>false</selfCollide>
+  </gazebo>
+  <gazebo reference="lidar_link">
+    <sensor name="lidar_sensor" type="gpu_lidar">
+      <always_on>true</always_on>
+      <update_rate>15</update_rate>
+      <visualize>false</visualize>
+      <topic>/scan</topic>
+      <gz_frame_id>lidar_link</gz_frame_id>
+      <lidar>
+        <scan>
+          <horizontal>
+            <samples>720</samples>
+            <resolution>1</resolution>
+            <min_angle>-3.141592654</min_angle>
+            <max_angle>3.141592654</max_angle>
+          </horizontal>
+          <vertical>
+            <samples>1</samples>
+            <resolution>1</resolution>
+            <min_angle>0</min_angle>
+            <max_angle>0</max_angle>
+          </vertical>
+        </scan>
+        <range>
+          <min>0.08</min>
+          <max>12</max>
+          <resolution>0.005</resolution>
+        </range>
+        <noise type="gaussian">
+          <mean>0</mean>
+          <stddev>0.002</stddev>
+        </noise>
+      </lidar>
+    </sensor>
+  </gazebo>
+  <gazebo reference="object_lidar_link">
+    <sensor name="object_lidar_sensor" type="gpu_lidar">
+      <always_on>true</always_on>
+      <update_rate>15</update_rate>
+      <visualize>false</visualize>
+      <topic>/object_scan</topic>
+      <gz_frame_id>object_lidar_link</gz_frame_id>
+      <lidar>
+        <scan>
+          <horizontal>
+            <samples>240</samples>
+            <resolution>1</resolution>
+            <min_angle>-1.047197551</min_angle>
+            <max_angle>1.047197551</max_angle>
+          </horizontal>
+          <vertical>
+            <samples>1</samples>
+            <resolution>1</resolution>
+            <min_angle>0</min_angle>
+            <max_angle>0</max_angle>
+          </vertical>
+        </scan>
+        <range>
+          <min>0.025</min>
+          <max>3</max>
+          <resolution>0.005</resolution>
+        </range>
+        <noise type="gaussian">
+          <mean>0</mean>
+          <stddev>0.002</stddev>
+        </noise>
+      </lidar>
+    </sensor>
+  </gazebo>
+  <gazebo reference="lidar_joint">
+    <preserveFixedJoint>true</preserveFixedJoint>
+  </gazebo>
+  <gazebo reference="object_lidar_joint">
+    <preserveFixedJoint>true</preserveFixedJoint>
+  </gazebo>
+  <gazebo>
+    <plugin filename="gz-sim-diff-drive-system" name="gz::sim::systems::DiffDrive">
+      <left_joint>left_wheel_joint</left_joint>
+      <right_joint>right_wheel_joint</right_joint>
+      <wheel_separation>0.33</wheel_separation>
+      <wheel_radius>0.065</wheel_radius>
+      <topic>/cmd_vel</topic>
+      <odom_topic>/odom</odom_topic>
+      <tf_topic>/tf</tf_topic>
+      <frame_id>odom</frame_id>
+      <child_frame_id>base_footprint</child_frame_id>
+      <odom_publish_frequency>30</odom_publish_frequency>
+      <max_linear_velocity>0.35</max_linear_velocity>
+      <min_linear_velocity>-0.35</min_linear_velocity>
+      <max_angular_velocity>1</max_angular_velocity>
+      <min_angular_velocity>-1</min_angular_velocity>
+      <max_linear_acceleration>.5</max_linear_acceleration>
+      <min_linear_acceleration>-.5</min_linear_acceleration>
+      <max_angular_acceleration>1.5</max_angular_acceleration>
+      <min_angular_acceleration>-1.5</min_angular_acceleration>
+    </plugin>
+    <plugin filename="gz-sim-joint-state-publisher-system" name="gz::sim::systems::JointStatePublisher">
+      <topic>/joint_states</topic>
+      <update_rate>50</update_rate>
+    </plugin>
+    <plugin filename="gz-sim-joint-position-controller-system" name="gz::sim::systems::JointPositionController">
+      <joint_name>left_finger_joint</joint_name>
+      <topic>/gripper/position_cmd</topic>
+      <p_gain>800</p_gain>
+      <i_gain>0</i_gain>
+      <d_gain>12</d_gain>
+      <i_max>0</i_max>
+      <i_min>0</i_min>
+      <cmd_max>30</cmd_max>
+      <cmd_min>-30</cmd_min>
+      <use_velocity_commands>false</use_velocity_commands>
+      <initial_position>0</initial_position>
+    </plugin>
+    <plugin filename="gz-sim-joint-position-controller-system" name="gz::sim::systems::JointPositionController">
+      <joint_name>right_finger_joint</joint_name>
+      <topic>/gripper/position_cmd</topic>
+      <p_gain>800</p_gain>
+      <i_gain>0</i_gain>
+      <d_gain>12</d_gain>
+      <i_max>0</i_max>
+      <i_min>0</i_min>
+      <cmd_max>30</cmd_max>
+      <cmd_min>-30</cmd_min>
+      <use_velocity_commands>false</use_velocity_commands>
+      <initial_position>0</initial_position>
+    </plugin>
+    <plugin filename="gz-sim-joint-position-controller-system" name="gz::sim::systems::JointPositionController">
+      <joint_name>gripper_lift_joint</joint_name>
+      <topic>/gripper/lift_cmd</topic>
+      <p_gain>2500</p_gain>
+      <i_gain>30</i_gain>
+      <d_gain>80</d_gain>
+      <i_max>10</i_max>
+      <i_min>-10</i_min>
+      <cmd_max>80</cmd_max>
+      <cmd_min>-80</cmd_min>
+      <cmd_offset>11.783980495</cmd_offset>
+      <use_velocity_commands>false</use_velocity_commands>
+      <initial_position>0</initial_position>
+    </plugin>
+  </gazebo>
+</robot>
