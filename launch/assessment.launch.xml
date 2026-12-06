@@ -12,4 +12,13 @@
   <node pkg="ros_gz_bridge" exec="parameter_bridge" name="drive_bridge"
                 args="/cmd_vel@geometry_msgs/msg/TwistStamped]gz.msgs.Twist /clock@rosgraph_msgs/msg/Clock[gz.msgs.Clock /odom@nav_msgs/msg/Odometry[gz.msgs.Odometry"
         output="screen"/>
+  <node pkg="ros_gz_bridge" exec="parameter_bridge" name="lidar_bridge"
+        args="/scan@sensor_msgs/msg/LaserScan[gz.msgs.LaserScan"
+        output="screen"/>
+
+  <node pkg="robot_state_publisher" exec="robot_state_publisher"
+        args="$(env HOME)/pde4430_ws/src/pde4430_abhishekbot_robot/urdf/pde4430_mobile_robot.urdf"
+        output="screen">
+    <param name="use_sim_time" value="true"/>
+  </node>
 </launch>
