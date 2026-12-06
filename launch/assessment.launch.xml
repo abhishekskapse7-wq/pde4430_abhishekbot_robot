@@ -7,9 +7,9 @@
 
   <node pkg="ros_gz_sim" exec="create" output="screen"
         args="-world assessment_bay -name abhishekbot
-              -file $(dirname)/../urdf/pde4430_mobile_robot.urdf
+              -file $(env HOME)/pde4430_ws/src/pde4430_abhishekbot_robot/urdf/pde4430_mobile_robot.urdf
               -x 0 -y -2.6 -z 0.05 -Y 1.5708"/>
   <node pkg="ros_gz_bridge" exec="parameter_bridge" name="drive_bridge"
-        args="/cmd_vel@geometry_msgs/msg/TwistStamped]gz.msgs.Twist /clock@rosgraph_msgs/msg/Clock[gz.msgs.Clock"
+                args="/cmd_vel@geometry_msgs/msg/TwistStamped]gz.msgs.Twist /clock@rosgraph_msgs/msg/Clock[gz.msgs.Clock /odom@nav_msgs/msg/Odometry[gz.msgs.Odometry"
         output="screen"/>
 </launch>
