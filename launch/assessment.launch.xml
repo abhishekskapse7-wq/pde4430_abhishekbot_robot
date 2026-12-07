@@ -21,4 +21,7 @@
         output="screen">
     <param name="use_sim_time" value="true"/>
   </node>
+<node pkg="ros_gz_bridge" exec="parameter_bridge" name="odom_tf_bridge"
+      args="/tf@tf2_msgs/msg/TFMessage[gz.msgs.Pose_V"
+      output="screen"/>
 </launch>
