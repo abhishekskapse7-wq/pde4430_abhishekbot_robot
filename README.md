@@ -1,2 +1,92 @@
-# pde4430_abhishekbot_robot
-Pde4430_mobile_robotics
+# PDE4430 Mobile Robotics — AbhishekBot
+
+AbhishekBot is my differential-drive robot for the PDE4430 assessment arena. I tested driving and the two front gripper flaps from the keyboard, mapped the arena with lidar, and used Nav2 to drive towards a goal selected in RViz. In the navigation trial I observed the robot follow a planned route around obstacles with keyboard teleop closed.
+
+## Setup
+
+I used Ubuntu in VirtualBox, ROS 2 Jazzy and Gazebo Harmonic. This project uses the professor's [assessment world](https://github.com/sameerkishore/ros2_assessment_world) for the arena and [PushBot navigation package](https://github.com/sameerkishore/pde4430-pushbot/tree/main/pushbot_navigation) for SLAM parameters, Nav2 settings and the RViz view. The robot, keyboard controls, launch files and saved assessment map are in this repository.
+
+Place all three repositories in `~/pde4430_ws/src`. The arena launch expects this checkout at `~/pde4430_ws/src/pde4430_abhishekbot_robot`. With the course dependencies installed (including `slam_toolbox`, `nav2_map_server` and `nav2_bringup`), build from the workspace root:
+
+```bash
+source /opt/ros/jazzy/setup.bash
+cd ~/pde4430_ws
+colcon build --symlink-install --packages-up-to assessment_bay pushbot_navigation abhishekbot_teleop
+```
+
+In each terminal used below, load the workspace and enter the robot repository:
+
+```bash
+source /opt/ros/jazzy/setup.bash
+source ~/pde4430_ws/install/setup.bash
+cd ~/pde4430_ws/src/pde4430_abhishekbot_robot
+```
+
+## Start the arena and test the flaps
+
+In terminal 1, start the simulation and leave it running:
+
+```bash
+ros2 launch "$PWD/launch/teleop_demo.launch.py"
+```
+
+In terminal 2, run `gz model --list` and look for `abhishekbot`. During one trial the arena opened with only its static models. The ROS bridge accepted flap commands, but Gazebo showed no subscriber on `/gripper/position_cmd`. Once I spawned the robot in the running world, both flaps responded. If the arena is running and the robot is missing, use:
+
+```bash
+ros2 run ros_gz_sim create -world assessment_bay -name abhishekbot \
+  -file "$PWD/urdf/pde4430_mobile_robot.urdf" -x 0 -y -2.6 -z 0.05 -Y 1.5708
+```
+
+Start the keyboard node in terminal 2:
+
+```bash
+ros2 run abhishekbot_teleop teleop_with_flaps --ros-args -p use_sim_time:=true
+```
+
+| Keys | What I tested |
+| --- | --- |
+| Hold `i` or `,` | Drive forward or reverse |
+| Hold `j` or `l` | Turn left or right |
+| `k` | Stop the wheels |
+| `c` and `o` | Close and open both front flaps |
+| `q` | Stop and exit keyboard control |
+
+## Map the arena with lidar
+
+I mapped the walls, nine fixed obstacles and goal bay before spawning movable objects so the saved map can be reused across object layouts. To repeat the mapping trial, run the following in terminal 3 while driving from terminal 2:
+
+```bash
+ros2 launch pushbot_navigation slam.launch.py
+```
+
+I used the `map` fixed frame in RViz with Map, TF and LaserScan displays. When finished driving, press `q` in terminal 2 and save the map there while SLAM is still running. Use a new output name to preserve the submitted map:
+
+```bash
+ros2 run nav2_map_server map_saver_cli -t /map -f maps/assessment_trial --fmt png --ros-args -p save_map_timeout:=30.0
+```
+
+The navigation launch uses the committed [map YAML](maps/assessment_bay.yaml) and [occupancy image](maps/assessment_bay.png), with a resolution of 0.05 m per pixel.
+
+## Navigate on the saved map
+
+Keep Gazebo running. Exit teleop and stop SLAM before starting navigation. To reproduce the navigation trial, use the saved map directly and launch Nav2 in terminal 2:
+
+```bash
+ros2 launch "$PWD/launch/navigation.launch.py"
+```
+
+In terminal 3, verify that the navigator is active and `/navigate_to_pose` has one action server. Then open RViz:
+
+```bash
+ros2 lifecycle get /bt_navigator
+ros2 action info /navigate_to_pose
+rviz2 -d "$(ros2 pkg prefix --share pushbot_navigation)/rviz/nav.rviz" --ros-args -p use_sim_time:=true
+```
+
+Use **2D Pose Estimate** to mark the robot's current position and heading. Check that the live lidar points align with the mapped walls. Use **Nav2 Goal** to select clear floor beyond an obstacle and drag the arrow to set the final heading. If the tool is missing, use the toolbar **+** to add **nav2_rviz_plugins → GoalTool**.
+
+During my first trial, the Nav2 container exited with code `-6`. RViz stayed open, but `/navigate_to_pose` showed zero action servers. I relaunched with `use_composition:=False` so the servers ran in separate processes. I verified that `/bt_navigator` was active and observed autonomous motion and obstacle avoidance. The cause of the original crash is still open.
+
+## Next coursework milestone
+
+The next trial is a sequence of goals sent with Nav2 Simple Commander. Sensor-based object detection, gripping an object during transport and delivery to the bay are later trials. So far my gripper evidence covers opening and closing both flaps.
