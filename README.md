@@ -90,3 +90,37 @@ During my first trial, the Nav2 container exited with code `-6`. RViz stayed ope
 ## Next coursework milestone
 
 The next trial is a sequence of goals sent with Nav2 Simple Commander. Sensor-based object detection, gripping an object during transport and delivery to the bay are later trials. So far my gripper evidence covers opening and closing both flaps.
+## Autonomous waypoint navigation using Nav2 Simple Commander
+
+After successfully testing navigation through RViz, I developed a
+Python node that allows my robot to navigate through multiple
+waypoints automatically.
+
+I used Nav2 Simple Commander because it provides a Python interface
+to the existing navigation system and allows me to monitor whether
+each navigation goal succeeds before proceeding to the next one.
+
+### Running the waypoint node
+
+```bash
+ros2 run abhishekbot_navigation two_goals --ros-args -p use_sim_time:=true
+```
+
+Gazebo and Nav2 must be running, with the robot correctly localised.
+
+### Test results
+
+| Waypoint | X (m) | Y (m) | Result |
+|----------|-------|-------|--------|
+| 1 | 0.8 | 0.0 | Succeeded |
+| 2 | 1.8 | 0.2 | Succeeded |
+
+The robot successfully navigated to both destinations in sequence.
+The second goal was sent only after the first goal succeeded.
+
+### Current limitations
+
+The waypoint coordinates are predefined for testing autonomous
+navigation. The next stage is to obtain target coordinates through
+sensor-based object detection so that the robot can respond to
+objects placed at random locations.
