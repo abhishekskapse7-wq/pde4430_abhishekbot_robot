@@ -7,6 +7,7 @@ from launch.event_handlers import OnProcessIO
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
+from launch_ros.parameter_descriptions import ParameterValue
 
 
 def generate_launch_description():
@@ -29,10 +30,12 @@ def generate_launch_description():
             IncludeLaunchDescription(
                 PythonLaunchDescriptionSource(str(folder / 'navigation.launch.py'))),
             Node(package='abhishekbot_perception', executable='search_sphere',
-                 parameters=[{'use_sim_time': True}], output='screen'),
+                 parameters=[{'use_sim_time': True, 'approach': ParameterValue(
+                     LaunchConfiguration('approach'), value_type=bool)}], output='screen'),
         ]
 
     return LaunchDescription([
+        DeclareLaunchArgument('approach', default_value='false', choices=['true', 'false']),
         DeclareLaunchArgument('layout', default_value='fixed', choices=['fixed', 'random']),
         DeclareLaunchArgument('seed', default_value='-1'),
         RegisterEventHandler(OnProcessIO(on_stdout=start_search, on_stderr=start_search)),

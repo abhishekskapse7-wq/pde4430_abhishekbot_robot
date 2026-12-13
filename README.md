@@ -298,3 +298,115 @@ The robot found no stable arc on the start pad. My search node chose a viewpoint
 Earlier, Nav2 reset after missed heartbeats and the robot continued moving after its goal was cancelled. I increased the navigation heartbeat timeout from 4 to 10 seconds and added a watchdog to send zero velocity when commands go stale.
 
 This trial demonstrated autonomous search in one fixed layout. The robot stopped when it detected a candidate 2.80 m away. The LiDAR measurements describe shape and distance, so they cannot confirm colour. I still need to test the combined launch, command loss, random layouts, approach and delivery.
+
+## Autonomous approach to the large sphere
+
+I kept the original search as the default so I can test detection separately.
+To run the approach from the repository root with the workspace built and
+sourced, close any previous simulation, Nav2 and teleop sessions first.
+
+```bash
+ros2 launch "$PWD/launch/search_sphere.launch.py" approach:=true
+```
+
+For a random object layout, add `layout:=random`. Only the course spawner
+receives the layout and seed. My search node uses the same scan processing for
+both layouts. With the arena and navigation already running separately, I can
+instead run just the search node in a third terminal.
+
+```bash
+ros2 run abhishekbot_perception search_sphere --ros-args -p use_sim_time:=true -p approach:=true
+```
+
+### How the robot decides where to stop
+
+1. I fit arcs to the upper LiDAR returns on `/scan` and check for a smaller
+   cross-section on `/object_scan`. Both topics carry `sensor_msgs/msg/LaserScan`.
+   The approach requires five consistent upper scans and at least three lower
+   confirmations. LiDAR identifies the large sphere by geometry. It cannot
+   verify its blue colour.
+2. Only after detection, I use the robot transform at the scan time to express
+   the measured centre in the map frame. The node publishes a
+   `geometry_msgs/msg/PointStamped` on `/large_sphere/map_candidate` for RViz.
+   It never reads Gazebo object poses, saved results or a list of target points.
+3. The node samples poses facing the sphere and screens possible corridors on
+   `/global_costmap/costmap` (`nav_msgs/msg/OccupancyGrid`). A pillar can block a
+   direct approach, so the check includes curved corridors. Nav2 plans and
+   executes the route using the `NavigateToPose` action. The approach adds
+   at most one navigation goal after the search.
+4. I chose 0.95 m from the base origin to the estimated centre. Subtracting
+   the 0.30 m sphere radius and 0.25 m front footprint leaves a nominal
+   0.40 m gap for this non-contact trial. After stopping I repeat the scan
+   check. I accept a range of 0.75 to 1.15 m, a bearing within 25 degrees
+   of forward and a centre shift of at most 0.20 m. These are test tolerances.
+   The gripper stays unchanged.
+
+### Trial status
+
+Offline tests use synthetic laser returns and simulated navigation responses.
+The first Gazebo approach trial was successful. Look for `APPROACH VERIFIED` and
+record the final range, bearing, scan agreement and any contact observed.
+If the view is ambiguous, the checks can stop the trial without a verified
+approach. Press Ctrl+C to release the displayed detection after the trial.
+
+### Autonomous approach experimental results
+
+After completing the autonomous search, I extended the system
+to approach the detected large sphere using Nav2.
+
+The robot calculated its approach goal from live LiDAR readings
+without using predefined object coordinates or Gazebo ground-truth
+positions.
+
+| Measurement | Observed result |
+|---|---|
+| Navigation goal | Successful |
+| Final distance from sphere centre | 1.07 m |
+| Final bearing | -3.9 degrees |
+| Estimated map position variation | 0.01 m |
+| Lower LiDAR confirmation | 5/5 |
+
+The robot stopped facing the sphere and performed another
+sensor check to confirm its position.
+
+I deliberately maintained clearance during this experiment
+to evaluate navigation and detection independently before
+introducing physical interaction.
+
+This experiment demonstrated autonomous approach in the fixed
+layout. Further testing is required with random object layouts
+to evaluate reliability.
+
+The next stage is to identify the loading bay and develop
+a controlled pushing strategy using physical contact.
+
+### Autonomous approach experimental results
+
+After completing the autonomous search, I extended the system
+to approach the detected large sphere using Nav2.
+
+The robot calculated its approach goal from live LiDAR readings
+without using predefined object coordinates or Gazebo ground-truth
+positions.
+
+| Measurement | Observed result |
+|---|---|
+| Navigation goal | Successful |
+| Final distance from sphere centre | 1.07 m |
+| Final bearing | -3.9 degrees |
+| Estimated map position variation | 0.01 m |
+| Lower LiDAR confirmation | 5/5 |
+
+The robot stopped facing the sphere and performed another
+sensor check to confirm its position.
+
+I deliberately maintained clearance during this experiment
+to evaluate navigation and detection independently before
+introducing physical interaction.
+
+This experiment demonstrated autonomous approach in the fixed
+layout. Further testing is required with random object layouts
+to evaluate reliability.
+
+The next stage is to identify the loading bay and develop
+a controlled pushing strategy using physical contact.

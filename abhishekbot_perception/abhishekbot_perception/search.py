@@ -6,6 +6,7 @@ from time import monotonic, sleep
 
 import numpy as np
 
+from .approach import approach, to_map
 from .large_sphere import LOW_X, RADIUS, find_candidates, low_agrees
 
 
@@ -61,13 +62,6 @@ def stable(frames):
     return centre, votes
 
 
-def to_map(pose, centre):
-    """Transform the stationary base-relative centre into the saved map frame."""
-    x, y, yaw = pose
-    u, v = centre
-    return (x + u*cos(yaw) - v*sin(yaw), y + u*sin(yaw) + v*cos(yaw))
-
-
 def main(args=None):
     """Use Nav2 for motion and publish a map point only after stopping."""
     import rclpy
@@ -90,6 +84,7 @@ def main(args=None):
         def __init__(self):
             super().__init__(node_name='sphere_search')
             self.limit = self.declare_parameter('max_moves', 8).value
+            self.do_approach = self.declare_parameter('approach', False).value
             self.buffer = Buffer()
             self.listener = TransformListener(self.buffer, self)
             self.grid = self.odom = self.upper = self.lower = None
@@ -172,6 +167,8 @@ def main(args=None):
             raise RuntimeError('No fresh stationary view. Check AMCL, TF, costmap and both scans.')
 
         def move(self, view):
+            if not self.ready():
+                raise RuntimeError('Stale data before navigation. Staying stopped.')
             x, y, yaw = view
             goal = PoseStamped()
             goal.header.frame_id = 'map'
@@ -210,6 +207,8 @@ def main(args=None):
                               f'Map x={x:.2f}, y={y:.2f} m. Lower scan agreement {votes}/5. '
                               f'Range {hypot(*centre):.2f} m, bearing '
                               f'{degrees(atan2(centre[1], centre[0])):.1f} deg. Stopped.')
+                    if self.do_approach:
+                        approach(self, pose, match)
                     self.info('Holding the map point for RViz. Press Ctrl+C to end the run.')
                     rclpy.spin(self)
                     return 0
