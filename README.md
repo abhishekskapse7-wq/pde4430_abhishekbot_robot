@@ -214,3 +214,50 @@ I verified these results after closing the previous simulation and starting a fr
 ### Current limitations
 
 The fixed object layout has been tested successfully. Randomised object placement and autonomous object delivery still require further testing.
+
+## Large sphere detection using dual LiDAR
+
+I developed a ROS 2 perception package called abhishekbot_perception to estimate the position of the large sphere using measurements from both LiDAR sensors.
+
+### Detection approach
+
+I used the known dimensions of the large sphere to identify potential circular surfaces within the laser scan readings.
+
+The detection algorithm performs the following steps.
+
+1. Converts LiDAR measurements into Cartesian coordinates.
+2. Groups neighbouring measurements into clusters.
+3. Fits circles to potential object surfaces.
+4. Rejects unsuitable shapes and smaller obstacles.
+5. Checks the estimated position against the lower LiDAR measurements when available.
+6. Calculates the distance and bearing relative to the robot.
+
+The detection algorithm does not use predefined object coordinates or Gazebo ground-truth positions.
+
+### Running the detector
+
+```bash
+ros2 run abhishekbot_perception large_sphere --ros-args -p use_sim_time:=true
+```
+
+### Experimental observations
+
+Initially, the detector reported zero matching arcs from the starting position. An obstacle appeared to obstruct the sensor's view of the large sphere.
+
+I manually moved the robot forward to obtain a clearer viewing position. Both LiDAR sensors then supported the same sphere candidate.
+
+| Measurement | Observed result |
+|---|---|
+| Relative X position | 1.57 m |
+| Relative Y position | -2.20 m |
+| Estimated distance | 2.70 m |
+| Bearing | -54.5 degrees |
+| Sensor agreement | Both LiDAR sensors |
+
+The readings remained consistent across repeated measurements while the robot was stationary.
+
+### Limitations and further development
+
+The current implementation identifies the large sphere through its geometric characteristics. It cannot identify colour directly, and obstacles can obstruct its view.
+
+Manual repositioning was required during this trial. My next objective is to implement autonomous searching and use the detected position to generate a navigation goal through Nav2.

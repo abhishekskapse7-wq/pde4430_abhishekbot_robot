@@ -1,0 +1,17 @@
+from setuptools import find_packages, setup
+
+package = 'abhishekbot_perception'
+setup(
+    name=package,
+    version='0.1.0',
+    packages=find_packages(),
+    data_files=[
+        ('share/ament_index/resource_index/packages', ['resource/' + package]),
+        ('share/' + package, ['package.xml']),
+    ],
+    install_requires=['setuptools', 'numpy'],
+    description='Detect a large sphere candidate from planar LiDAR arcs.',
+    entry_points={'console_scripts': [
+        'large_sphere = abhishekbot_perception.large_sphere:main',
+    ]},
+)
