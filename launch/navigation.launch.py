@@ -16,7 +16,7 @@ def generate_launch_description():
             PythonLaunchDescriptionSource(str(nav2 / 'launch' / 'bringup_launch.py')),
             launch_arguments={
                 'map': str(repo / 'maps' / 'assessment_bay.yaml'),
-                'params_file': str(course / 'config' / 'nav2_params.yaml'),
+                'params_file': str(repo / 'config' / 'nav2_params.yaml'),
                 'use_sim_time': 'true',
                 'use_composition': 'False',
             }.items(),

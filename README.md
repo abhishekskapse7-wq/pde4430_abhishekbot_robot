@@ -4,14 +4,14 @@ AbhishekBot is my differential-drive robot for the PDE4430 assessment arena. I t
 
 ## Setup
 
-I used Ubuntu in VirtualBox, ROS 2 Jazzy and Gazebo Harmonic. This project uses the professor's [assessment world](https://github.com/sameerkishore/ros2_assessment_world) for the arena and [PushBot navigation package](https://github.com/sameerkishore/pde4430-pushbot/tree/main/pushbot_navigation) for SLAM parameters, Nav2 settings and the RViz view. The robot, keyboard controls, launch files and saved assessment map are in this repository.
+I used Ubuntu in VirtualBox, ROS 2 Jazzy and Gazebo Harmonic. This project uses the professor's [assessment world](https://github.com/sameerkishore/ros2_assessment_world) for the arena and [PushBot navigation package](https://github.com/sameerkishore/pde4430-pushbot/tree/main/pushbot_navigation) for SLAM parameters, the original Nav2 settings and the RViz view. The robot, keyboard controls, launch files and saved assessment map are in this repository.
 
 Place all three repositories in `~/pde4430_ws/src`. The arena launch expects this checkout at `~/pde4430_ws/src/pde4430_abhishekbot_robot`. With the course dependencies installed (including `slam_toolbox`, `nav2_map_server` and `nav2_bringup`), build from the workspace root:
 
 ```bash
 source /opt/ros/jazzy/setup.bash
 cd ~/pde4430_ws
-colcon build --symlink-install --packages-up-to assessment_bay pushbot_navigation abhishekbot_teleop
+colcon build --symlink-install --packages-up-to assessment_bay pushbot_navigation abhishekbot_teleop abhishekbot_navigation
 ```
 
 In each terminal used below, load the workspace and enter the robot repository:
@@ -87,9 +87,11 @@ Use **2D Pose Estimate** to mark the robot's current position and heading. Check
 
 During my first trial, the Nav2 container exited with code `-6`. RViz stayed open, but `/navigate_to_pose` showed zero action servers. I relaunched with `use_composition:=False` so the servers ran in separate processes. I verified that `/bt_navigator` was active and observed autonomous motion and obstacle avoidance. The cause of the original crash is still open.
 
-## Next coursework milestone
 
-The next trial is a sequence of goals sent with Nav2 Simple Commander. Sensor-based object detection, gripping an object during transport and delivery to the bay are later trials. So far my gripper evidence covers opening and closing both flaps.
+## Navigation speed
+
+I copied the course Nav2 settings into [my configuration](config/nav2_params.yaml) so I could tune the robot without changing the course package. I set the desired forward speed and the Gazebo drive limit to 0.50 m/s. I checked the loaded setting with `ros2 param get /controller_server FollowPath.desired_linear_vel`. It returned `0.5`. I used this check to confirm that Nav2 loaded my configuration.
+
 ## Autonomous waypoint navigation using Nav2 Simple Commander
 
 After successfully testing navigation through RViz, I developed a
