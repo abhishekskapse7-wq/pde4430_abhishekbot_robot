@@ -33,4 +33,4 @@ The scan offsets and heights come from the fixed URDF joints. The method assumes
 
 ## Test status
 
-Six offline synthetic scan tests passed. The tests cover the two sensor heights, a target beyond the low scanner's range, the rear scan boundary, walls and smaller posts, an occluded sphere with invalid readings, and two competing matches. The ROS 2 build and Gazebo trials remain unverified.
+Six offline synthetic scan tests passed. The tests cover the two sensor heights, a target beyond the low scanner's range, the rear scan boundary, walls and smaller posts, an occluded sphere with invalid readings, and two competing matches. I built the ROS 2 package and ran the detector in Gazebo. After I drove forward and stopped, both sensors supported a candidate 2.70 m away at about −54.5 degrees. See the [autonomous search trial](../README.md#autonomous-search-trial) for the Gazebo results.

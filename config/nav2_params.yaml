@@ -181,14 +181,22 @@ local_costmap:
       width: 3
       height: 3
       resolution: 0.05
-      # Robot outline (m) in base_footprint. Session 2 home task: extend the
-      # front edge to cover your jaws.
-      footprint: "[[0.21, 0.21], [0.21, -0.21], [-0.21, -0.21], [-0.21, 0.21]]"
+      # Includes the open fingers and rear bumper in base_footprint.
+      footprint: "[[0.25, 0.21], [0.25, -0.21], [-0.25, -0.21], [-0.25, 0.21]]"
       plugins: ["obstacle_layer", "inflation_layer"]
       obstacle_layer:
         plugin: "nav2_costmap_2d::ObstacleLayer"
         enabled: True
-        observation_sources: scan
+        observation_sources: "scan low_scan"
+        low_scan:
+          topic: /object_scan
+          data_type: "LaserScan"
+          clearing: True
+          marking: True
+          inf_is_valid: True
+          raytrace_max_range: 3.0
+          obstacle_max_range: 2.5
+          max_obstacle_height: 2.0
         scan:
           topic: /scan
           data_type: "LaserScan"
@@ -214,7 +222,7 @@ global_costmap:
       robot_base_frame: base_footprint
       resolution: 0.05
       track_unknown_space: true
-      footprint: "[[0.21, 0.21], [0.21, -0.21], [-0.21, -0.21], [-0.21, 0.21]]"
+      footprint: "[[0.25, 0.21], [0.25, -0.21], [-0.25, -0.21], [-0.25, 0.21]]"
       plugins: ["static_layer", "obstacle_layer", "inflation_layer"]
       # The saved map
       static_layer:
@@ -224,7 +232,16 @@ global_costmap:
       obstacle_layer:
         plugin: "nav2_costmap_2d::ObstacleLayer"
         enabled: True
-        observation_sources: scan
+        observation_sources: "scan low_scan"
+        low_scan:
+          topic: /object_scan
+          data_type: "LaserScan"
+          clearing: True
+          marking: True
+          inf_is_valid: True
+          raytrace_max_range: 3.0
+          obstacle_max_range: 2.5
+          max_obstacle_height: 2.0
         scan:
           topic: /scan
           data_type: "LaserScan"

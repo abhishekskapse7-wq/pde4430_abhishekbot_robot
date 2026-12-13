@@ -13,5 +13,6 @@ setup(
     description='Detect a large sphere candidate from planar LiDAR arcs.',
     entry_points={'console_scripts': [
         'large_sphere = abhishekbot_perception.large_sphere:main',
+        'search_sphere = abhishekbot_perception.search:main',
     ]},
 )

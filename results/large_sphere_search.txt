@@ -1,0 +1,4 @@
+[INFO] [1797191455.015304197] [sphere_search]: No stable arc. View 1/1 at (1.00, -0.00) m.
+[INFO] [1797191455.061834939] [sphere_search]: Navigating to goal: 1.0000000000003593 -5.446506034197577e-18...
+[INFO] [1797191478.830201933] [sphere_search]: FOUND large sphere candidate. Moves: 1. Map x=2.58, y=-2.22 m. Lower scan agreement 5/5. Range 2.80 m, bearing -50.5 deg. Stopped.
+[INFO] [1797191478.855860861] [sphere_search]: Holding the map point for RViz. Press Ctrl+C to end the run.

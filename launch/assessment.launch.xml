@@ -11,7 +11,12 @@
               -x 0 -y -2.6 -z 0.05 -Y 1.5708"/>
   <node pkg="ros_gz_bridge" exec="parameter_bridge" name="drive_bridge"
                 args="/cmd_vel@geometry_msgs/msg/TwistStamped]gz.msgs.Twist /clock@rosgraph_msgs/msg/Clock[gz.msgs.Clock /odom@nav_msgs/msg/Odometry[gz.msgs.Odometry"
-        output="screen"/>
+        output="screen">
+    <remap from="/cmd_vel" to="/drive/guarded_cmd_vel"/>
+  </node>
+  <node pkg="abhishekbot_teleop" exec="drive_watchdog" name="drive_watchdog" output="screen">
+    <param name="use_sim_time" value="true"/>
+  </node>
   <node pkg="ros_gz_bridge" exec="parameter_bridge" name="lidar_bridge"
         args="/scan@sensor_msgs/msg/LaserScan[gz.msgs.LaserScan /object_scan@sensor_msgs/msg/LaserScan[gz.msgs.LaserScan"
         output="screen"/>

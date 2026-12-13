@@ -24,7 +24,8 @@ setup(
     },
     entry_points={
         'console_scripts': [
-            'teleop_with_flaps = abhishekbot_teleop.teleop_with_flaps:main'
+            'teleop_with_flaps = abhishekbot_teleop.teleop_with_flaps:main',
+            'drive_watchdog = abhishekbot_teleop.drive_watchdog:main',
         ],
     },
 )

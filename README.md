@@ -11,7 +11,7 @@ Place all three repositories in `~/pde4430_ws/src`. The arena launch expects thi
 ```bash
 source /opt/ros/jazzy/setup.bash
 cd ~/pde4430_ws
-colcon build --symlink-install --packages-up-to assessment_bay pushbot_navigation abhishekbot_teleop abhishekbot_navigation
+colcon build --symlink-install --packages-up-to assessment_bay pushbot_navigation abhishekbot_teleop abhishekbot_navigation abhishekbot_perception
 ```
 
 In each terminal used below, load the workspace and enter the robot repository:
@@ -260,4 +260,41 @@ The readings remained consistent across repeated measurements while the robot wa
 
 The current implementation identifies the large sphere through its geometric characteristics. It cannot identify colour directly, and obstacles can obstruct its view.
 
-Manual repositioning was required during this trial. My next objective is to implement autonomous searching and use the detected position to generate a navigation goal through Nav2.
+I repositioned the robot manually in this first trial. In the next trial, my search node chose a viewpoint and Nav2 drove the robot there.
+
+## Autonomous search trial
+
+A pillar can hide the large sphere from the start pad. Turning in place gives the upper 360-degree LiDAR almost the same view. I use Nav2 to move to a new viewpoint, then check the scans while stationary.
+
+From the repository root after setup, close any earlier Gazebo, teleop and Nav2 sessions. This command starts a **moving simulation** from the start pad. It uses the saved map and the configured AMCL initial pose. Keep the simulation playing.
+
+```bash
+ros2 launch "$PWD/launch/search_sphere.launch.py"
+```
+
+The launch waits for the course spawner to report that all three objects were created. If that message changes or an object fails to spawn, the search stays off. For a random layout, add `layout:=random seed:=42`. The seed controls the spawner only.
+
+The search node checks its starting view before sending a goal. It scores short moves on the live global costmap using heading, clearance and distance from visited positions. Both costmaps include the gripper footprint and lower scan. Nav2 plans and drives to each viewpoint. The node reuses the circle detector directly, so leave the standalone detector closed.
+
+I require five consistent main scans and supporting lower returns when the whole arc should be visible to the lower sensor. The node reports the candidate centre in the map frame on `/large_sphere/map_candidate` and stops searching. A main-only result is provisional. Search ends after at most eight moves or earlier if navigation fails or no clear new viewpoint exists. Stop the demo with Ctrl+C.
+
+### Fixed-layout search result
+
+I started Gazebo and Nav2 in separate terminals. With all three objects visible and teleop closed, I ran the following command in a third terminal.
+
+```bash
+ros2 run abhishekbot_perception search_sphere --ros-args -p use_sim_time:=true -p max_moves:=1
+```
+
+The robot found no stable arc on the start pad. My search node chose a viewpoint about 1 m ahead. Nav2 drove the robot there and it stopped to scan again. The lower LiDAR supported the upper LiDAR candidate in all five checks. I copied the [terminal output](results/large_sphere_search.txt) from this run. The coordinates below are the estimates printed by the detector.
+
+| Measurement | Result |
+|---|---|
+| Estimated centre in the map frame | x = 2.58 m, y = -2.22 m |
+| Range from the robot | 2.80 m |
+| Bearing from the robot | 50.5 degrees right |
+| Autonomous moves | 1 |
+
+Earlier, Nav2 reset after missed heartbeats and the robot continued moving after its goal was cancelled. I increased the navigation heartbeat timeout from 4 to 10 seconds and added a watchdog to send zero velocity when commands go stale.
+
+This trial demonstrated autonomous search in one fixed layout. The robot stopped when it detected a candidate 2.80 m away. The LiDAR measurements describe shape and distance, so they cannot confirm colour. I still need to test the combined launch, command loss, random layouts, approach and delivery.

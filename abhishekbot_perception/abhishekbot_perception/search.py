@@ -1,0 +1,244 @@
+"""Bounded stop-and-look search for the large sphere in the assessment arena."""
+
+from collections import deque
+from math import atan2, cos, degrees, hypot, sin
+from time import monotonic, sleep
+
+import numpy as np
+
+from .large_sphere import LOW_X, RADIUS, find_candidates, low_agrees
+
+
+def choose_view(grid, pose, visited):
+    """Prefer fresh, forward views with a clear corridor on the global costmap."""
+    x, y, yaw = pose
+    info = grid.info
+    origin = info.origin.position
+    cost = np.asarray(grid.data).reshape(info.height, info.width)
+    # A swept disc covers the gripper even during turns, plus a grid margin.
+    rr = info.resolution
+    half = int(np.ceil(0.37 / rr))
+    rows, cols = np.mgrid[-half:half+1, -half:half+1]
+    disc = np.hypot(rows, cols) * rr <= 0.37
+    rows, cols = rows[disc], cols[disc]
+    best = None
+    high = -np.inf
+    for step in (1.0, 0.7, 1.35):
+        for offset in np.arange(24) * np.pi / 12:
+            heading = yaw + offset
+            u, v = cos(heading), sin(heading)
+            gx, gy = x + step*u, y + step*v
+            novelty = min(hypot(gx-a, gy-b) for a, b in visited)
+            if novelty < 0.55:
+                continue
+            d = np.linspace(0, step, 1 + int(np.ceil(step / rr)))[:, None]
+            ix = np.floor((x + d*u - origin.x) / rr).astype(int) + cols
+            iy = np.floor((y + d*v - origin.y) / rr).astype(int) + rows
+            if ix.min() < 0 or iy.min() < 0 or ix.max() >= info.width or iy.max() >= info.height:
+                continue
+            strip = cost[iy, ix]
+            if strip.min() < 0 or strip.max() >= 100 or strip[-1].max() >= 99:
+                continue
+            score = cos(offset) + min(novelty, 1.1) - abs(step-1) - strip.mean()/100
+            if score > high:
+                best, high = (gx, gy, heading), score
+    return best
+
+
+def stable(frames):
+    """Use distinct stationary scans, requiring low-scan support where measurable."""
+    hits = [find_candidates(upper) for upper, _ in frames]
+    if len(hits) < 5 or any(len(h) != 1 for h in hits):
+        return None
+    xy = np.array([h[0] for h in hits])
+    centre = np.median(xy, axis=0)
+    if np.max(np.linalg.norm(xy - centre, axis=1)) > 0.06:
+        return None
+    votes = sum(low_agrees(low, centre) for _, low in frames)
+    x, y = centre
+    if hypot(x-LOW_X, y) < 2.95 and abs(atan2(y, x-LOW_X)) < 1.0 and votes < 3:
+        return None
+    return centre, votes
+
+
+def to_map(pose, centre):
+    """Transform the stationary base-relative centre into the saved map frame."""
+    x, y, yaw = pose
+    u, v = centre
+    return (x + u*cos(yaw) - v*sin(yaw), y + u*sin(yaw) + v*cos(yaw))
+
+
+def main(args=None):
+    """Use Nav2 for motion and publish a map point only after stopping."""
+    import rclpy
+    from geometry_msgs.msg import PointStamped, PoseStamped
+    from lifecycle_msgs.msg import State
+    from lifecycle_msgs.srv import GetState
+    from nav2_simple_commander.robot_navigator import BasicNavigator, TaskResult
+    from nav_msgs.msg import OccupancyGrid, Odometry
+    from rclpy.qos import DurabilityPolicy, QoSProfile, qos_profile_sensor_data
+    from rclpy.signals import SignalHandlerOptions
+    from rclpy.time import Time
+    from sensor_msgs.msg import LaserScan
+    from tf2_ros import Buffer, TransformListener
+    from tf2_py import TransformException
+
+    def stamp(msg):
+        return Time.from_msg(msg.header.stamp).nanoseconds
+
+    class Search(BasicNavigator):
+        def __init__(self):
+            super().__init__(node_name='sphere_search')
+            self.limit = self.declare_parameter('max_moves', 8).value
+            self.buffer = Buffer()
+            self.listener = TransformListener(self.buffer, self)
+            self.grid = self.odom = self.upper = self.lower = None
+            self.moving_to_view = False
+            self.bt_state = self.create_client(GetState, '/bt_navigator/get_state')
+            qos = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
+            self.target = self.create_publisher(PointStamped, '/large_sphere/map_candidate', qos)
+            for topic, kind, key in [
+                ('/scan', LaserScan, 'upper'), ('/object_scan', LaserScan, 'lower'),
+                ('/odom', Odometry, 'odom'), ('/global_costmap/costmap', OccupancyGrid, 'grid')
+            ]:
+                self.create_subscription(kind, topic,
+                                         lambda msg, k=key: setattr(self, k, msg),
+                                         qos if key == 'grid' else qos_profile_sensor_data)
+
+        def now(self):
+            return self.get_clock().now().nanoseconds
+
+        def wait_for_navigation(self):
+            deadline = monotonic() + 180
+            while rclpy.ok() and monotonic() < deadline:
+                if self.bt_state.wait_for_service(timeout_sec=1.0):
+                    future = self.bt_state.call_async(GetState.Request())
+                    rclpy.spin_until_future_complete(self, future, timeout_sec=4.0)
+                    if future.done() and future.result() is not None:
+                        if future.result().current_state.id == State.PRIMARY_STATE_ACTIVE:
+                            return
+                    rclpy.spin_once(self, timeout_sec=0.5)
+                    sleep(0.5)
+            raise RuntimeError('bt_navigator did not become active within 180 seconds.')
+
+        def ready(self):
+            if not self.initial_pose_received or not self.nav_to_pose_client.server_is_ready():
+                return False
+            now = self.now()
+            for msg, frame, age in [(self.grid, 'map', 3.0), (self.odom, 'odom', 0.6),
+                                    (self.upper, 'lidar_link', 0.6),
+                                    (self.lower, 'object_lidar_link', 0.6)]:
+                if msg is None or msg.header.frame_id != frame:
+                    return False
+                if not -1e8 <= now - stamp(msg) <= age * 1e9:
+                    return False
+            return now > 0
+
+        def observe(self):
+            frames = deque(maxlen=5)
+            start = self.now()
+            last = last_low = start
+            count = 0
+            deadline = monotonic() + 150
+            while rclpy.ok() and monotonic() < deadline:
+                rclpy.spin_once(self, timeout_sec=0.1)
+                if not self.ready():
+                    continue
+                twist = self.odom.twist.twist
+                if abs(twist.linear.x) > 0.02 or abs(twist.angular.z) > 0.04:
+                    frames.clear()
+                    start = self.now()
+                    count = 0
+                    continue
+                upper, low = self.upper, self.lower
+                t, s = stamp(upper), stamp(low)
+                if min(t, s) < start + 350_000_000 or t <= last or s <= last_low:
+                    continue
+                if abs(t-s) > 120_000_000:
+                    continue
+                try:
+                    tr = self.buffer.lookup_transform(
+                        'map', 'base_footprint', Time.from_msg(upper.header.stamp)).transform
+                except TransformException:
+                    continue
+                p, q = tr.translation, tr.rotation
+                pose = p.x, p.y, atan2(2*(q.w*q.z+q.x*q.y), 1-2*(q.y*q.y+q.z*q.z))
+                last, last_low = t, s
+                frames.append((upper, low))
+                count += 1
+                match = stable(frames)
+                if match is not None or count >= 12:
+                    return pose, match, upper.header.stamp
+            raise RuntimeError('No fresh stationary view. Check AMCL, TF, costmap and both scans.')
+
+        def move(self, view):
+            x, y, yaw = view
+            goal = PoseStamped()
+            goal.header.frame_id = 'map'
+            goal.header.stamp = self.get_clock().now().to_msg()
+            goal.pose.position.x, goal.pose.position.y = float(x), float(y)
+            goal.pose.orientation.z, goal.pose.orientation.w = sin(yaw/2), cos(yaw/2)
+            if not self.goToPose(goal):
+                raise RuntimeError('Nav2 rejected the viewpoint.')
+            self.moving_to_view = True
+            started = self.now()
+            deadline = monotonic() + 360
+            while not self.isTaskComplete():
+                if self.now() - started > 45e9 or monotonic() > deadline:
+                    raise RuntimeError('Viewpoint timed out.')
+                if not self.ready():
+                    raise RuntimeError('Lost current scan, odometry, costmap or Nav2.')
+            self.moving_to_view = False
+            if self.getResult() != TaskResult.SUCCEEDED:
+                raise RuntimeError('Nav2 did not reach the viewpoint. Stopping the trial.')
+
+        def search(self):
+            self.info('Waiting for localisation, Nav2 and both scans. Keep teleop off.')
+            visited = []
+            for i in range(self.limit + 1):
+                pose, match, when = self.observe()
+                visited.append(pose[:2])
+                if match is not None:
+                    centre, votes = match
+                    x, y = to_map(pose, centre)
+                    point = PointStamped()
+                    point.header.frame_id, point.header.stamp = 'map', when
+                    point.point.x, point.point.y, point.point.z = float(x), float(y), RADIUS
+                    self.target.publish(point)
+                    label = 'FOUND' if votes >= 3 else 'PROVISIONAL'
+                    self.info(f'{label} large sphere candidate. Moves: {i}. '
+                              f'Map x={x:.2f}, y={y:.2f} m. Lower scan agreement {votes}/5. '
+                              f'Range {hypot(*centre):.2f} m, bearing '
+                              f'{degrees(atan2(centre[1], centre[0])):.1f} deg. Stopped.')
+                    self.info('Holding the map point for RViz. Press Ctrl+C to end the run.')
+                    rclpy.spin(self)
+                    return 0
+                if i == self.limit:
+                    break
+                view = choose_view(self.grid, pose, visited)
+                if view is None:
+                    raise RuntimeError('No unvisited clear viewpoint. Stopping.')
+                self.info(f'No stable arc. View {i+1}/{self.limit} at '
+                          f'({view[0]:.2f}, {view[1]:.2f}) m.')
+                self.move(view)
+            self.info('Search limit reached without a stable candidate.')
+            return 1
+
+    # Let Python handle Ctrl+C so the action client can still cancel its goal.
+    rclpy.init(args=args, signal_handler_options=SignalHandlerOptions.NO)
+    node = Search()
+    try:
+        node.info('Waiting for Nav2 activation.')
+        node.wait_for_navigation()
+        return node.search()
+    except (RuntimeError, KeyboardInterrupt) as exc:
+        if rclpy.ok() and not isinstance(exc, KeyboardInterrupt):
+            node.error(str(exc))
+        if isinstance(exc, KeyboardInterrupt):
+            return 0
+        return 1
+    finally:
+        if node.moving_to_view and rclpy.ok():
+            node.cancelTask()
+        node.destroy_node()
+        rclpy.try_shutdown()
