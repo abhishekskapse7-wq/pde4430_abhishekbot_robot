@@ -153,7 +153,7 @@ I added both sensor topics to the assessment launch file and created a dedicated
 Start the simulation with the assessment objects:
 
 ```bash
-ros2 launch "$PWD/launch/teleop_demo.launch.py" spawn_objects:=true
+ros2 launch "$PWD/launch/assessment_demo.launch.py"
 ```
 
 Open the dual LiDAR visualisation in another terminal from the repository directory:
@@ -171,3 +171,46 @@ I confirmed that both sensors were publishing LaserScan messages and visualised 
 Both sensors provide distance measurements. They cannot directly identify object colours or distinguish movable objects from permanent obstacles.
 
 My next step is to process these measurements alongside the saved map to identify potential objects and estimate their positions without relying on predefined coordinates or Gazebo ground-truth data.
+
+## Launching the complete assessment environment
+
+I created a dedicated launch file to start my robot, the assessment arena, both LiDAR sensors, the gripper controls and all three coursework objects using a single command.
+
+### Running the assessment arena
+
+```bash
+ros2 launch "$PWD/launch/assessment_demo.launch.py"
+```
+
+### Random object placement
+
+```bash
+ros2 launch "$PWD/launch/assessment_demo.launch.py" layout:=random
+```
+
+### Problem encountered and solution
+
+During testing in VirtualBox, I noticed that Gazebo listed all three objects at their correct positions, but they were not visible in the simulation window.
+
+Spawning the objects manually after Gazebo had fully loaded made them visible. This suggested a possible startup timing issue.
+
+To address this, I created a launch file that waits for the robot's LiDAR readings and checks whether the Gazebo camera is publishing before starting the coursework object spawner.
+
+I retained the original assessment world without modifying its files.
+
+### Test results
+
+| Test | Result |
+|---|---|
+| Robot spawned automatically | Successful |
+| Assessment arena loaded | Successful |
+| Large blue sphere visible | Successful |
+| Small red sphere visible | Successful |
+| Green cylinder visible | Successful |
+| Single-command startup | Successful |
+
+I verified these results after closing the previous simulation and starting a fresh session.
+
+### Current limitations
+
+The fixed object layout has been tested successfully. Randomised object placement and autonomous object delivery still require further testing.
