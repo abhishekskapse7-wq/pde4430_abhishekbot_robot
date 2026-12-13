@@ -126,3 +126,48 @@ The waypoint coordinates are predefined for testing autonomous
 navigation. The next stage is to obtain target coordinates through
 sensor-based object detection so that the robot can respond to
 objects placed at random locations.
+
+## Dual LiDAR integration and visualisation
+
+I added two LiDAR sensors at different heights to improve my robot's ability to observe its surroundings and detect objects of different sizes.
+
+| Parameter | Main LiDAR | Object LiDAR |
+|---|---|---|
+| Topic | /scan | /object_scan |
+| Height | 0.26 m | 0.04 m |
+| Field of view | 360 degrees | 120 degrees |
+| Maximum range | 12 m | 3 m |
+| Update frequency | 15 Hz | 15 Hz |
+| RViz colour | Red | Green |
+
+### Why I used two LiDAR sensors
+
+The main LiDAR is mounted high enough to detect the arena walls and obstacles. However, the small sphere is only 0.20 m tall, meaning the main LiDAR scans above it.
+
+I therefore positioned a second LiDAR closer to the ground to detect smaller objects in front of the gripper. This also provides a second set of measurements that I can use for object detection.
+
+### Running the visualisation
+
+I added both sensor topics to the assessment launch file and created a dedicated RViz configuration to make the setup repeatable.
+
+Start the simulation with the assessment objects:
+
+```bash
+ros2 launch "$PWD/launch/teleop_demo.launch.py" spawn_objects:=true
+```
+
+Open the dual LiDAR visualisation in another terminal from the repository directory:
+
+```bash
+LIBGL_ALWAYS_SOFTWARE=1 ros2 run rviz2 rviz2 -d "$PWD/rviz/dual_lidar.rviz" --ros-args -p use_sim_time:=true
+```
+
+### Testing and observations
+
+I confirmed that both sensors were publishing LaserScan messages and visualised their readings simultaneously in RViz. I used different colours to distinguish the measurements and selected base_footprint as the fixed frame to observe the readings relative to the robot.
+
+### Current limitations
+
+Both sensors provide distance measurements. They cannot directly identify object colours or distinguish movable objects from permanent obstacles.
+
+My next step is to process these measurements alongside the saved map to identify potential objects and estimate their positions without relying on predefined coordinates or Gazebo ground-truth data.

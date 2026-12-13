@@ -13,7 +13,7 @@
                 args="/cmd_vel@geometry_msgs/msg/TwistStamped]gz.msgs.Twist /clock@rosgraph_msgs/msg/Clock[gz.msgs.Clock /odom@nav_msgs/msg/Odometry[gz.msgs.Odometry"
         output="screen"/>
   <node pkg="ros_gz_bridge" exec="parameter_bridge" name="lidar_bridge"
-        args="/scan@sensor_msgs/msg/LaserScan[gz.msgs.LaserScan"
+        args="/scan@sensor_msgs/msg/LaserScan[gz.msgs.LaserScan /object_scan@sensor_msgs/msg/LaserScan[gz.msgs.LaserScan"
         output="screen"/>
 
   <node pkg="robot_state_publisher" exec="robot_state_publisher"
