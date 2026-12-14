@@ -1,0 +1,5 @@
+data: '2/3 in bay | large_sphere: out, small_sphere: IN, cylinder: IN'
+lift_controller         joint_trajectory_controller/JointTrajectoryController  active
+jaw_controller          joint_trajectory_controller/JointTrajectoryController  active
+diff_drive_controller   diff_drive_controller/DiffDriveController              active
+joint_state_broadcaster joint_state_broadcaster/JointStateBroadcaster          active
