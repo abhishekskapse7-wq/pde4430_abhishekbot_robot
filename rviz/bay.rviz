@@ -1,0 +1,35 @@
+Panels:
+  - {Class: rviz_common/Displays, Name: Displays}
+Visualization Manager:
+  Global Options:
+    Fixed Frame: map
+    Frame Rate: 10
+  Displays:
+    - Class: rviz_default_plugins/Map
+      Name: SLAM map
+      Enabled: true
+      Value: true
+      Alpha: 0.9
+      Topic: {Value: /map, Reliability Policy: Reliable, Durability Policy: Transient Local}
+    - Class: rviz_default_plugins/Pose
+      Name: Bay entrance and inward direction
+      Enabled: true
+      Value: true
+      Topic: {Value: /loading_bay/entrance, Reliability Policy: Reliable, Durability Policy: Transient Local}
+      Shape: Arrow
+      Color: "0; 165; 72"
+      Shaft Length: 0.53
+      Shaft Radius: 0.05
+      Head Length: 0.20
+      Head Radius: 0.13
+  Tools:
+    - Class: rviz_default_plugins/MoveCamera
+  Views:
+    Current:
+      Class: rviz_default_plugins/TopDownOrtho
+      Target Frame: <Fixed Frame>
+      Scale: 36
+      Angle: 0
+Window Geometry:
+  Width: 880
+  Height: 640

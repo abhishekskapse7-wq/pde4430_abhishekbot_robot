@@ -10,9 +10,10 @@ setup(
         ('share/' + package, ['package.xml']),
     ],
     install_requires=['setuptools', 'numpy'],
-    description='Detect a large sphere candidate from planar LiDAR arcs.',
+    description='Detect a large sphere from LiDAR and a loading bay from the SLAM map.',
     entry_points={'console_scripts': [
         'large_sphere = abhishekbot_perception.large_sphere:main',
         'search_sphere = abhishekbot_perception.search:main',
+        'detect_bay = abhishekbot_perception.bay:main',
     ]},
 )
