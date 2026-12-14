@@ -15,8 +15,8 @@ setup(
     zip_safe=True,
     maintainer='abhishekmdx',
     maintainer_email='AK3015@live.mdx.ac.uk',
-    description='TODO: Package description',
-    license='TODO: License declaration',
+    description='Drive AbhishekBot, operate both jaws and stop the base on stale commands.',
+    license='Unspecified',
     extras_require={
         'test': [
             'pytest',

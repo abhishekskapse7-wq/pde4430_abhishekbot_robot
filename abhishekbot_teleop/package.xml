@@ -3,9 +3,9 @@
 <package format="3">
   <name>abhishekbot_teleop</name>
   <version>0.0.0</version>
-  <description>TODO: Package description</description>
+  <description>Drive AbhishekBot, operate both jaws and stop the base on stale commands.</description>
   <maintainer email="AK3015@live.mdx.ac.uk">abhishekmdx</maintainer>
-  <license>TODO: License declaration</license>
+  <license>Unspecified</license>
 
   <depend>rclpy</depend>
   <depend>geometry_msgs</depend>
