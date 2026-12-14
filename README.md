@@ -94,7 +94,7 @@ My [recorded result](results/bay_status_ros2_control.txt) was `2/3 in bay | larg
 Every robot joint runs through ros2_control. Gazebo provides only the simulated joints, the two LiDARs and the clock. My nodes make decisions from the scans, the saved map, odometry and joint feedback. No node reads object positions from the simulator.
 
 ```mermaid
-flowchart LR
+flowchart TB
   subgraph sim[Gazebo Harmonic]
     upper[Upper LiDAR at 26 cm]
     lower[Lower LiDAR at 4 cm]
