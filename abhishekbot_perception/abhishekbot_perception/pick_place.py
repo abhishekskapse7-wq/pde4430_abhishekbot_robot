@@ -245,7 +245,7 @@ def mission(nav):
                 if x <= dock_x+.002 and abs(y) < .009:
                     break
                 error = atan2(y, x)
-                v = 0. if abs(error) > .045 else np.clip((x-dock_x+.005)*.75, 0., .072)
+                v = 0. if abs(error) > .045 else np.clip((x-dock_x+.005)*.75, 0., .120)
                 speed(v, np.clip(1.35*error, -.30, .30))
             else:
                 raise RuntimeError('Pickup alignment timed out.')
@@ -336,7 +336,7 @@ def mission(nav):
         if not .45 < distance < 1.5 or not nav.backup_client.wait_for_server(timeout_sec=8.):
             raise RuntimeError('Cannot confirm a safe retreat. Staying stopped.')
         nav.info('Jaws open. Backing out before the next search.')
-        if not nav.backup(backup_dist=float(distance), backup_speed=.105, time_allowance=25):
+        if not nav.backup(backup_dist=float(distance), backup_speed=.160, time_allowance=25):
             raise RuntimeError('Retreat rejected.')
         nav.moving_to_view = True
         deadline = monotonic()+420
@@ -437,7 +437,7 @@ def mission(nav):
             for goal in goals:
                 held()
                 # Use full cruise only on the open-floor leg.
-                set_cruise(nav, cruise, .16 if goal == goals[-1] else .50)
+                set_cruise(nav, cruise, .22 if goal == goals[-1] else .50)
                 if not clear_area(nav.grid, goal[:2], .34, static=False):
                     raise RuntimeError('Bay approach blocked. Holding object.')
                 x, y, a = base()
