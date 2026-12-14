@@ -1,5 +1,7 @@
 # AbhishekBot | PDE4430 Mobile Robotics
 
+**Controller trial.** The results below are from the original Gazebo drive on main. This branch needs a fresh motion check and two verified deliveries before I switch.
+
 I built a differential-drive robot to find objects in the assessment arena, pick them up with two sliding jaws and carry them into the loading bay. **The course checker confirmed 2 of 3 objects inside the bay** in the fixed layout.
 
 | Object | Result | Evidence |
@@ -12,14 +14,14 @@ The jaws open to 0.26 m. Both smaller objects are 0.20 m across. The blue sphere
 
 ## Run the two deliveries
 
-I used Ubuntu in VirtualBox with ROS 2 Jazzy and Gazebo Harmonic. The commands below assume ROS, colcon, Git and rosdep are installed and rosdep is initialised. The [arena launch](launch/assessment.launch.xml) expects the checkout path shown here.
+I used Ubuntu in VirtualBox with ROS 2 Jazzy and Gazebo Harmonic. The commands below assume ROS, colcon, Git and rosdep are installed and rosdep is initialised. The [trial launch](launch/teleop_demo.launch.py) resolves files relative to its own checkout.
 
-For a **new workspace**, clone the robot and both course repositories once. Skip the clone commands for repositories you already have.
+For a **new workspace**, use the local trial bundle and both course repositories. Skip the clone commands for repositories you already have.
 
 ```bash
 mkdir -p ~/pde4430_ws/src
 cd ~/pde4430_ws/src
-git clone https://github.com/abhishekskapse7-wq/pde4430_abhishekbot_robot.git
+git clone -b trial/ros2-control /media/sf_RobotUpdate/control.bundle pde4430_abhishekbot_robot
 git clone https://github.com/sameerkishore/ros2_assessment_world.git
 git clone https://github.com/sameerkishore/pde4430-pushbot.git
 ```
@@ -29,6 +31,7 @@ Install dependencies and build from the workspace root.
 ```bash
 source /opt/ros/jazzy/setup.bash
 cd ~/pde4430_ws
+sudo apt install ros-jazzy-gz-ros2-control ros-jazzy-ros2-controllers ros-jazzy-xacro
 sudo apt install ros-jazzy-ros-gz ros-jazzy-navigation2 ros-jazzy-nav2-bringup ros-jazzy-slam-toolbox
 rosdep install --from-paths src --ignore-src -r -y
 colcon build --symlink-install --packages-up-to assessment_bay pushbot_navigation abhishekbot_teleop abhishekbot_navigation abhishekbot_perception
@@ -41,6 +44,20 @@ source /opt/ros/jazzy/setup.bash
 source ~/pde4430_ws/install/setup.bash
 cd ~/pde4430_ws/src/pde4430_abhishekbot_robot
 ```
+
+### Check the new controllers first
+
+With Gazebo closed, run this once on the empty start pad.
+
+```bash
+ros2 launch "$PWD/launch/teleop_demo.launch.py" check:=true
+```
+
+I use `gz_ros2_control` for the simulated joints. The [controllers](config/controllers.yaml) start together. The joint state broadcaster publishes `/joint_states`. The drive watchdog passes fresh TwistStamped commands to the differential drive controller, which uses wheel feedback for `/odom` and the transform from odom to base_footprint. Only the clock and LiDAR scans need Gazebo bridges.
+
+The gripper_targets node converts my two Float64 commands into JointTrajectory messages for the jaw and lift controllers. Both use effort control so an object can resist closure. The lift trajectory compensates for the empty gripper's weight. The controllers only act on robot joints.
+
+The empty check closes the jaws partway, lifts 15 mm, lowers, opens and drives roughly 8 cm before stopping. Watch the motion in Gazebo and look for `CONTROL CHECK PASSED`. This checks feedback without a payload. Close that run with Ctrl+C before starting a fresh delivery test.
 
 **Start the full trial with one command.** Close any earlier simulation and keyboard controller first. This launch starts Gazebo, spawns the robot and three objects, starts the bridges and Nav2, and runs the pickup sequence.
 
@@ -125,4 +142,4 @@ The seed makes this proposed test repeatable. Occlusion, a blocked approach or a
 
 ## Credits
 
-I used the [course assessment world and checker](https://github.com/sameerkishore/ros2_assessment_world) and adapted the [PushBot navigation configuration](https://github.com/sameerkishore/pde4430-pushbot) for my [robot](urdf/pde4430_mobile_robot.urdf). The [Nav2 settings](config/nav2_params.yaml), maps, control nodes and launch files for these trials are included here.
+I used the [course assessment world and checker](https://github.com/sameerkishore/ros2_assessment_world) and adapted the [PushBot navigation configuration](https://github.com/sameerkishore/pde4430-pushbot) for my [robot](urdf/pde4430_mobile_robot.urdf.xacro). The [Nav2 settings](config/nav2_params.yaml), maps, control nodes and launch files for these trials are included here.

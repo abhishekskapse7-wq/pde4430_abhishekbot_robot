@@ -6,8 +6,9 @@ from tempfile import NamedTemporaryFile
 import yaml
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, RegisterEventHandler
-from launch.event_handlers import OnProcessIO
+from launch.actions import (DeclareLaunchArgument, IncludeLaunchDescription,
+                            RegisterEventHandler, TimerAction, LogInfo, GroupAction)
+from launch.event_handlers import OnProcessIO, OnProcessExit
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration, PythonExpression
 from launch_ros.actions import Node, SetParametersFromFile
@@ -51,25 +52,45 @@ def generate_launch_description():
         if b'All three objects spawned.' not in lines[key]:
             return
         started = True
-        return [
-            Node(package='ros_gz_bridge', executable='parameter_bridge', name='pick_bridge',
-                 arguments=['/gripper/lift_cmd@std_msgs/msg/Float64]gz.msgs.Double',
-                            '/joint_states@sensor_msgs/msg/JointState[gz.msgs.Model'],
-                 output='screen'),
-            Node(package='abhishekbot_perception', executable='payload_scan',
-                 parameters=[{'use_sim_time': True}], output='screen'),
-            SetParametersFromFile(str(repo/'config/navigation_heartbeat.yaml')),
-            IncludeLaunchDescription(
-                PythonLaunchDescriptionSource(str(nav2/'launch/bringup_launch.py')),
-                launch_arguments={'map': str(repo/'maps/assessment_bay.yaml'),
-                                  'params_file': pickup_params(repo), 'use_sim_time': 'true',
-                                  'use_composition': 'False'}.items()),
+        common = {'params_file': pickup_params(repo), 'use_sim_time': 'true',
+                  'use_composition': 'False', 'autostart': 'true'}
+        gate = Node(package='abhishekbot_perception', executable='wait_for_map',
+                    parameters=[{'use_sim_time': True}], output='screen')
+        mission = (
             Node(package='abhishekbot_perception', executable='pick_place',
                  parameters=[{'use_sim_time': True, 'object_kind': LaunchConfiguration('target'),
                               'sequence': ParameterValue(LaunchConfiguration('sequence'),
                                                          value_type=bool),
                               'deliver': ParameterValue(LaunchConfiguration('deliver'),
-                                                        value_type=bool)}], output='screen'),
+                                                        value_type=bool)}], output='screen')
+        )
+
+        def start_navigation(result, context):
+            if context.is_shutdown:
+                return []
+            if result.returncode:
+                return [LogInfo(msg='No fresh localisation. Keeping the robot stopped.')]
+            return [
+                GroupAction(actions=[
+                    SetParametersFromFile(str(repo/'config/navigation_heartbeat.yaml')),
+                    IncludeLaunchDescription(
+                        PythonLaunchDescriptionSource(str(nav2/'launch/navigation_launch.py')),
+                        launch_arguments=common.items()),
+                ]),
+                mission,
+            ]
+
+        return [
+            Node(package='abhishekbot_perception', executable='payload_scan',
+                 parameters=[{'use_sim_time': True}], output='screen'),
+            RegisterEventHandler(OnProcessExit(target_action=gate, on_exit=start_navigation)),
+            GroupAction(actions=[
+                SetParametersFromFile(str(repo/'config/navigation_heartbeat.yaml')),
+                IncludeLaunchDescription(
+                    PythonLaunchDescriptionSource(str(nav2/'launch/localization_launch.py')),
+                    launch_arguments=dict(common, map=str(repo/'maps/assessment_bay.yaml')).items()),
+            ]),
+            TimerAction(period=3.0, actions=[gate]),
         ]
 
     return LaunchDescription([

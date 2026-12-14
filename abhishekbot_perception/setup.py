@@ -16,6 +16,7 @@ setup(
         'search_sphere = abhishekbot_perception.search:main',
         'detect_bay = abhishekbot_perception.bay:main',
         'pick_place = abhishekbot_perception.pick_place:main',
+        'wait_for_map = abhishekbot_perception.wait_for_map:main',
         'payload_scan = abhishekbot_perception.payload_scan:main',
     ]},
 )
