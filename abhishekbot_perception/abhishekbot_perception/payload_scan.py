@@ -13,7 +13,8 @@ def main(args=None):
         def __init__(self):
             super().__init__('payload_scan')
             self.held = None
-            self.create_subscription(JointState, '/joint_states', self.joint, qos_profile_sensor_data)
+            self.create_subscription(JointState, '/joint_states', self.joint,
+                                     qos_profile_sensor_data)
             for topic, offset in [('/scan', MAIN_X), ('/object_scan', LOW_X)]:
                 out = self.create_publisher(LaserScan, '/carry'+topic, 5)
                 self.create_subscription(LaserScan, topic,

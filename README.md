@@ -1,27 +1,25 @@
 # AbhishekBot | PDE4430 Mobile Robotics
 
-**Controller trial.** The results below are from the original Gazebo drive on main. This branch needs a fresh motion check and two verified deliveries before I switch.
-
-I built a differential-drive robot to find objects in the assessment arena, pick them up with two sliding jaws and carry them into the loading bay. **The course checker confirmed 2 of 3 objects inside the bay** in the fixed layout.
+I built a differential-drive robot to find objects in the assessment arena, pick them up with two sliding jaws and carry them into the loading bay. The wheels, jaws and lift are driven through ros2_control. **The course checker confirmed 2 of 3 objects inside the bay** in the fixed layout.
 
 | Object | Result | Evidence |
 | --- | --- | --- |
-| Small red sphere | Picked up and delivered first | [Bay checker output](results/bay_status.txt) |
-| Green cylinder | Picked up and delivered second | [Bay checker output](results/bay_status.txt) |
+| Small red sphere | Picked up and delivered first | [Bay checker output](results/bay_status_ros2_control.txt) |
+| Green cylinder | Picked up and delivered second | [Bay checker output](results/bay_status_ros2_control.txt) |
 | Large blue sphere | Found and approached in a separate trial | [Search log](results/large_sphere_search.txt) |
 
 The jaws open to 0.26 m. Both smaller objects are 0.20 m across. The blue sphere is 0.60 m across, so I stopped the robot in front of it and verified the detection. Picking it up would require a different gripper.
 
 ## Run the two deliveries
 
-I used Ubuntu in VirtualBox with ROS 2 Jazzy and Gazebo Harmonic. The commands below assume ROS, colcon, Git and rosdep are installed and rosdep is initialised. The [trial launch](launch/teleop_demo.launch.py) resolves files relative to its own checkout.
+I used Ubuntu in VirtualBox with ROS 2 Jazzy and Gazebo Harmonic. The commands below assume ROS, colcon, Git and rosdep are installed and rosdep is initialised. The [arena launch](launch/teleop_demo.launch.py) resolves files relative to its own checkout.
 
-For a **new workspace**, use the local trial bundle and both course repositories. Skip the clone commands for repositories you already have.
+For a **new workspace**, clone the robot and both course repositories once. Skip the clone commands for repositories you already have.
 
 ```bash
 mkdir -p ~/pde4430_ws/src
 cd ~/pde4430_ws/src
-git clone -b trial/ros2-control /media/sf_RobotUpdate/control.bundle pde4430_abhishekbot_robot
+git clone https://github.com/abhishekskapse7-wq/pde4430_abhishekbot_robot.git
 git clone https://github.com/sameerkishore/ros2_assessment_world.git
 git clone https://github.com/sameerkishore/pde4430-pushbot.git
 ```
@@ -45,7 +43,7 @@ source ~/pde4430_ws/install/setup.bash
 cd ~/pde4430_ws/src/pde4430_abhishekbot_robot
 ```
 
-### Check the new controllers first
+### Check the controllers first
 
 With Gazebo closed, run this once on the empty start pad.
 
@@ -81,7 +79,7 @@ Once the checker says it is running, use a third terminal.
 timeout 30s ros2 topic echo /assessment/bay_status std_msgs/msg/String --once
 ```
 
-My [recorded result](results/bay_status.txt) was `2/3 in bay | large_sphere: out, small_sphere: IN, cylinder: IN`. The entire footprint of each object must clear the inner edge of the yellow strip. If the command times out, check that the simulation is playing and that `ros2 topic info /assessment/bay_status` shows a publisher.
+My [recorded result](results/bay_status_ros2_control.txt) was `2/3 in bay | large_sphere: out, small_sphere: IN, cylinder: IN`. The entire footprint of each object must clear the inner edge of the yellow strip. If the command times out, check that the simulation is playing and that `ros2 topic info /assessment/bay_status` shows a publisher.
 
 ## How the robot makes decisions
 
@@ -95,14 +93,14 @@ My [recorded result](results/bay_status.txt) was `2/3 in bay | large_sphere: out
 
 The robot once stopped just after picking up the red sphere. At a 22 mm lift the slider housings reached 264 mm, across the 260 mm LiDAR plane. Lowering the lift to **15 mm** let the robot continue. That observation is consistent with the gripper obstructing the scan. I kept collision monitoring enabled. The [payload filter](abhishekbot_perception/abhishekbot_perception/payload_scan.py) excludes returns close to a confirmed load from the navigation scans while retaining the raw scans for detection.
 
-| Motion | First trial | Faster trial |
-| --- | ---: | ---: |
-| Open-floor cruise | 0.50 m/s | 0.50 m/s |
-| Pickup approach limit | 0.072 m/s | 0.120 m/s |
-| Bay entry | 0.16 m/s | 0.22 m/s |
-| Reverse after release | 0.105 m/s | 0.160 m/s |
+| Motion | Commanded limit |
+| --- | ---: |
+| Open-floor cruise | 0.50 m/s |
+| Pickup approach limit | 0.120 m/s |
+| Bay entry | 0.22 m/s |
+| Reverse after release | 0.160 m/s |
 
-These are commanded limits. I kept the final slowdown near the jaws and observed both deliveries again in Gazebo with the faster settings. The saved checker output above is from the first trial. I have not measured a time saving or established a success rate across random layouts.
+These are commanded limits. I keep the final slowdown near the jaws so the grip stays precise. I have not measured a time saving or established a success rate across random layouts.
 
 ## Other experiments
 

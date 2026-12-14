@@ -88,7 +88,8 @@ def generate_launch_description():
                 SetParametersFromFile(str(repo/'config/navigation_heartbeat.yaml')),
                 IncludeLaunchDescription(
                     PythonLaunchDescriptionSource(str(nav2/'launch/localization_launch.py')),
-                    launch_arguments=dict(common, map=str(repo/'maps/assessment_bay.yaml')).items()),
+                    launch_arguments=dict(
+                        common, map=str(repo/'maps/assessment_bay.yaml')).items()),
             ]),
             TimerAction(period=3.0, actions=[gate]),
         ]

@@ -10,7 +10,8 @@ setup(
         ('share/' + package, ['package.xml']),
     ],
     install_requires=['setuptools', 'numpy'],
-    description='Detect objects and the loading bay, then grasp and deliver the two smaller objects.',
+    description=('Detect objects and the loading bay, '
+                 'then grasp and deliver the two smaller objects.'),
     entry_points={'console_scripts': [
         'large_sphere = abhishekbot_perception.large_sphere:main',
         'search_sphere = abhishekbot_perception.search:main',

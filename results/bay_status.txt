@@ -1,2 +1,0 @@
-data: '2/3 in bay | large_sphere: out, small_sphere: IN, cylinder: IN'
----

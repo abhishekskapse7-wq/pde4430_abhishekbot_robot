@@ -318,7 +318,8 @@ def mission(nav):
                 raise RuntimeError(f'Delivery timeout or clock reset after {elapsed:.1f} s sim.')
             if now >= report:
                 fb = nav.getFeedback()
-                remaining = f'{fb.distance_remaining:.2f} m remaining' if fb else 'awaiting feedback'
+                remaining = (f'{fb.distance_remaining:.2f} m remaining'
+                             if fb else 'awaiting feedback')
                 twist = nav.odom.twist.twist
                 nav.info(f'DELIVERY {kind}: {remaining}, odom {twist.linear.x:.2f} m/s, '
                          f'turn {twist.angular.z:.2f} rad/s, lift {feedback()[2]:.4f} m.')
@@ -475,4 +476,3 @@ def main(args=None):
     """Reuse the tested Nav2 navigator and cancellation handling."""
     from .search import main as navigate
     return navigate(args=args, mission=mission)
-

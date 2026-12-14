@@ -5,7 +5,7 @@ from math import atan2, degrees, hypot, sqrt
 import numpy as np
 
 
-# Fixed transforms in pde4430_mobile_robot.urdf. Both beams face forward.
+# Fixed transforms in pde4430_mobile_robot.urdf.xacro. Both beams face forward.
 MAIN_X, MAIN_Z = -0.095, 0.260
 LOW_X, LOW_Z = 0.083, 0.040
 RADIUS = 0.300
@@ -105,7 +105,8 @@ def main(args=None):
 
         def upper(self, msg):
             if msg.header.frame_id != 'lidar_link':
-                self.get_logger().warning('Expected lidar_link on /scan', throttle_duration_sec=3.0)
+                self.get_logger().warning('Expected lidar_link on /scan',
+                                          throttle_duration_sec=3.0)
                 return
             hits = find_candidates(msg)
             if len(hits) != 1:

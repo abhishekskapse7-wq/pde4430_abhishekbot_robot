@@ -297,7 +297,7 @@ velocity_smoother:
     stamp_smoothed_velocity_with_smoothing_time: False
     scale_velocities: False
     feedback: "OPEN_LOOP"
-    # The configured forward limit matches the Gazebo drive plugin.
+    # The configured forward limit matches the diff_drive_controller limit.
     max_velocity: [0.5, 0.0, 2.0]
     min_velocity: [-0.5, 0.0, -2.0]
     max_accel: [1.0, 0.0, 3.0]
