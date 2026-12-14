@@ -21,6 +21,7 @@ JAW_TARGETS = {"o": 0.0, "c": 0.12}  # Travel in metres, inward from fully open.
 
 
 def main():
+    """Drive with the keyboard and stop the robot when the session ends."""
     if not sys.stdin.isatty():
         sys.exit("Run this script in an interactive Ubuntu terminal.")
     rclpy.init()
@@ -54,7 +55,8 @@ def main():
                 last_drive = time.monotonic()
                 if key in JAW_TARGETS:
                     if jaws.get_subscription_count() == 0:
-                        print("No ROS subscriber for the jaws yet. Check the bridge and press the key again.")
+                        print("No ROS subscriber for the jaws yet. "
+                              "Check the bridge and press the key again.")
                     else:
                         jaws.publish(Float64(data=JAW_TARGETS[key]))
             if time.monotonic() - last_drive > 0.6:

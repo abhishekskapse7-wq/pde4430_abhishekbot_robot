@@ -113,6 +113,8 @@ In the [search trial](results/large_sphere_search.txt) the robot moved once befo
 
 Hold `i` or `,` to drive, `j` or `l` to turn and `k` to stop. Use `o` to open, `c` to close and `q` to quit. For manual navigation, open the course view with `rviz2 -d "$(ros2 pkg prefix --share pushbot_navigation)/rviz/nav.rviz" --ros-args -p use_sim_time:=true`. Check the scan against the walls before setting a Nav2 goal.
 
+To see both LiDAR scans together while the arena runs, use `rviz2 -d "$PWD/rviz/dual_lidar.rviz" --ros-args -p use_sim_time:=true`.
+
 ### Repeat with a different layout
 
 ```bash

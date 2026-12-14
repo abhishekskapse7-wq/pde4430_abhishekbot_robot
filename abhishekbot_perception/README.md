@@ -18,7 +18,7 @@ Keep the arena running with objects and both scan bridges. For a fresh session, 
 
 ## Approach
 
-The [course arena](https://github.com/sameerkishore/ros2_assessment_world) has a 0.60 m diameter large sphere. The scan at 0.26 m cuts through it near the centre. The scan at 0.04 m cuts a smaller circle. For a sphere of radius R resting on the floor, the radius at height h is sqrt(2Rh - hÂ²). That predicts roughly 0.297 m and 0.150 m. The main scan covers the full circle around the robot. The lower scanner covers only the forward 120 degrees and has a 3 m range.
+The [course arena](https://github.com/sameerkishore/ros2_assessment_world) has a 0.60 m diameter large sphere. The scan at 0.26 m cuts through it near the centre. The scan at 0.04 m cuts a smaller circle. For a sphere of radius R resting on the floor, the radius at height h is `sqrt(2Rh - h^2)`. That predicts roughly 0.297 m and 0.150 m. The main scan covers the full circle around the robot. The lower scanner covers only the forward 120 degrees and has a 3 m range.
 
 The node separates adjacent returns at gaps of 12 cm. It fits circles to sufficiently wide segments and rejects fits outside the main slice radius tolerance of 23 mm or with radial standard deviation above 9 mm. This tolerance separates the expected slice from the 0.25 m radius of the largest arena pillar in ideal data. If exactly one arc matches, a lower scan within 120 ms can provide supporting evidence by matching a shorter arc at the predicted radius. These thresholds are initial engineering choices for this URDF. The lower scan cannot independently confirm colour or mobility.
 

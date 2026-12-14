@@ -181,8 +181,6 @@ def main(args=None, mission=None):
             started = self.now()
             deadline = monotonic() + 360
             while not self.isTaskComplete():
-                if getattr(self, 'grip_monitor', None):
-                    self.grip_monitor()
                 if self.now() - started > 45e9 or monotonic() > deadline:
                     raise RuntimeError('Viewpoint timed out.')
                 if not self.ready():

@@ -78,8 +78,7 @@ def mission(nav):
 
     kind = nav.declare_parameter('object_kind', 'small_sphere').value
     deliver = nav.declare_parameter('deliver', False).value
-    # The original launch file passes only object_kind and deliver.
-    # It can run the whole sequence without changing the launch file.
+    # Match the launch default when the node is started with ros2 run.
     sequence = nav.declare_parameter('sequence', deliver and kind == 'small_sphere').value
     if sequence and (kind != 'small_sphere' or not deliver):
         raise RuntimeError('Sequence requires small_sphere and deliver:=true.')
@@ -335,7 +334,7 @@ def mission(nav):
         distance = along + .57
         if not .45 < distance < 1.5 or not nav.backup_client.wait_for_server(timeout_sec=8.):
             raise RuntimeError('Cannot confirm a safe retreat. Staying stopped.')
-        nav.info('Jaws open. Backing out before the next search.')
+        nav.info('Jaws open. Backing out to check the placement.')
         if not nav.backup(backup_dist=float(distance), backup_speed=.160, time_allowance=25):
             raise RuntimeError('Retreat rejected.')
         nav.moving_to_view = True

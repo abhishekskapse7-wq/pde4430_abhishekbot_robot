@@ -1,9 +1,9 @@
 <?xml version='1.0' encoding='utf-8'?>
 <robot name="pde4430_mobile_robot">
   <!-- SI units. Arena dimensions checked against reference commit 6a8a04ce0ef327b3d2464939894e5433eb122c88. -->
-  <!-- Masses are documented engineering estimates, not measurements. Recomputed COM inertias: see mass_assumptions.json and scripts/revise_robot.py. -->
-  <!-- Full U-frame removed. Main scan z=0.260 m, object scan z=0.040 m, jaw underside z=0.048 m at lift=0. Dimensions relative to a level floor. -->
-  <!-- ROS 2 Jazzy / Gazebo Harmonic. Contact gripper; raised gripper and payload can occlude scans. No dynamic simulation validation performed. -->
+  <!-- Masses and moments of inertia are engineering estimates. -->
+  <!-- Relative to a level floor, the navigation scan is at 0.260 m and the object scan is at 0.040 m. -->
+  <!-- Tested in Gazebo Harmonic with ROS 2 Jazzy. The pickup node uses a 0.015 m lift to keep the slider housings below the navigation scan. -->
   <!-- Default-open gripper: zero joint pose gives 0.260 m pad gap. Both fingers travel INWARD: command 0=open, 0.12=closed (0.020 m gap). -->
   <material name="body_blue">
     <color rgba="0.035 0.18 0.32 1" />
