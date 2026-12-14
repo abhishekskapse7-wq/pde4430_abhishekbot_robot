@@ -89,7 +89,9 @@ def main(args=None):
     from sensor_msgs.msg import LaserScan
 
     class Detector(Node):
+        """ROS node that reports the large sphere seen by both LiDARs."""
         def __init__(self):
+            """Subscribe to both scans and create the candidate publisher."""
             super().__init__('large_sphere_detector')
             self.low = None
             self.out = self.create_publisher(PointStamped, '/large_sphere/candidate', 5)
@@ -100,10 +102,12 @@ def main(args=None):
             self.get_logger().info('Waiting for /scan. Keep the robot still for this trial.')
 
         def lower(self, msg):
+            """Keep the latest lower scan for the agreement check."""
             if msg.header.frame_id == 'object_lidar_link':
                 self.low = msg
 
         def upper(self, msg):
+            """Look for one sphere arc in the upper scan and publish its centre."""
             if msg.header.frame_id != 'lidar_link':
                 self.get_logger().warning('Expected lidar_link on /scan',
                                           throttle_duration_sec=3.0)

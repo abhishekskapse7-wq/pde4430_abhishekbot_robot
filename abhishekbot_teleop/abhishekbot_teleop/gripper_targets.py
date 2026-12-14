@@ -32,9 +32,11 @@ def main(args=None):
     previous = {False: 0.0, True: 0.0}
 
     def connect(lift, source, controller):
+        """Link one Float64 target topic to one trajectory controller."""
         pub = node.create_publisher(JointTrajectory, controller + '/joint_trajectory', 1)
 
         def command(msg):
+            """Convert a target in metres into a single-point trajectory."""
             try:
                 names, duration, effort = plan(lift, previous[lift], msg.data)
             except ValueError as exc:

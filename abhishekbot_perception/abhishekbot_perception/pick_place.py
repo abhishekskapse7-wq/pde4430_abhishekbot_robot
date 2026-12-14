@@ -19,6 +19,7 @@ GRASP_REACH = {'small_sphere': .210, 'cylinder': .224}
 
 
 def wrap(a):
+    """Wrap an angle in radians to the range -pi to pi."""
     return atan2(sin(a), cos(a))
 
 
@@ -65,6 +66,7 @@ def set_cruise(nav, client, velocity):
 
 
 def mission(nav):
+    """Find, grasp and optionally deliver one object or the two-object sequence."""
     import rclpy
     from geometry_msgs.msg import TwistStamped
     from nav_msgs.msg import OccupancyGrid
@@ -95,9 +97,11 @@ def mission(nav):
     cruise = AsyncParameterClient(nav, '/controller_server')
 
     def stamp(m):
+        """Return a message header stamp in nanoseconds."""
         return Time.from_msg(m.header.stamp).nanoseconds
 
     def feedback():
+        """Return fresh left jaw, right jaw and lift positions in metres."""
         if nav.joints is None or not -1e8 <= nav.now()-stamp(nav.joints) <= 5e8:
             raise RuntimeError('No fresh /joint_states. Check joint_state_broadcaster.')
         pos = dict(zip(nav.joints.name, nav.joints.position))
@@ -107,6 +111,7 @@ def mission(nav):
         return np.array([pos[k] for k in keys])
 
     def base():
+        """Return the robot pose (x, y, yaw) in the map frame from fresh TF."""
         try:
             t = nav.buffer.lookup_transform('map', 'base_footprint', Time())
         except TransformException as exc:
@@ -136,17 +141,20 @@ def mission(nav):
         raise RuntimeError('Simulation stalled.')
 
     def speed(v=0., w=0.):
+        """Publish one stamped velocity command for fine positioning."""
         msg = TwistStamped()
         msg.header.stamp = nav.get_clock().now().to_msg()
         msg.twist.linear.x, msg.twist.angular.z = float(v), float(w)
         drive.publish(msg)
 
     def actuate(pub, start, end, duration):
+        """Ramp a gripper target over time and return the measured joints."""
         for t in ticks(duration+.4):
             pub.publish(Float64(data=float(start+(end-start)*min(1., t/duration))))
         return feedback()
 
     def identify():
+        """Return the target centre if exactly one match appears in both scans."""
         if abs(stamp(nav.upper)-stamp(nav.lower)) > 130e6:
             return None
         pose = base()
@@ -155,6 +163,7 @@ def mission(nav):
         return hits[0] if len(hits) == 1 else None
 
     def stationary():
+        """Return a target centre that stays steady over four still scans."""
         history = deque(maxlen=4)
         last = 0
         for t in ticks(1.8):
@@ -177,6 +186,7 @@ def mission(nav):
         return None
 
     def search():
+        """Turn and move between viewpoints until the target is found."""
         visited = []
         for i in range(nav.limit+1):
             pose = base()
@@ -200,6 +210,7 @@ def mission(nav):
         raise RuntimeError('No unique match within search limit.')
 
     def dock(hit):
+        """Drive close to the target and centre it between the open jaws."""
         pose = base()
         target = np.array(to_map(pose, hit))
         if hypot(*hit) > .91:
@@ -255,6 +266,7 @@ def mission(nav):
             raise RuntimeError('Object outside capture window.')
 
     def held():
+        """Confirm the jaws still grip the load and the lift is raised."""
         q = feedback()
         if not grip_ok(q) or q[2] < .012:
             raise RuntimeError(f'Gripper feedback lost or jaws slipped. {kind}: '
@@ -288,6 +300,7 @@ def mission(nav):
         return CARRY_HEIGHT
 
     def carry_to(goal):
+        """Send one Nav2 goal while checking the grip throughout the drive."""
         # Loaded travel has a longer timeout than a short search viewpoint.
         from geometry_msgs.msg import PoseStamped
 
@@ -360,6 +373,7 @@ def mission(nav):
         raise RuntimeError('Released but could not verify placement. Check the bay.')
 
     def run():
+        """Wait for all inputs, detect the bay and run one or two delivery cycles."""
         nonlocal kind
         deadline = monotonic()+180
         next_log = 0.
@@ -400,6 +414,7 @@ def mission(nav):
         return 0
 
     def cycle(bay, resume, deep):
+        """Pick up one object, carry it into the bay and release it."""
         goals = delivery_goals(bay, deep)
         if resume:
             if not deliver:

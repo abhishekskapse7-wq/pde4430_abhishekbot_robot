@@ -2,6 +2,7 @@
 
 
 def main(args=None):
+    """Run the payload filter that feeds Nav2 the /carry scans."""
     import rclpy
     from rclpy.node import Node
     from rclpy.qos import qos_profile_sensor_data
@@ -10,7 +11,9 @@ def main(args=None):
     from .large_sphere import MAIN_X, LOW_X
 
     class Filter(Node):
+        """ROS node that hides a confirmed load from the navigation scans."""
         def __init__(self):
+            """Republish /scan and /object_scan on /carry topics."""
             super().__init__('payload_scan')
             self.held = None
             self.create_subscription(JointState, '/joint_states', self.joint,
@@ -22,6 +25,7 @@ def main(args=None):
                                          qos_profile_sensor_data)
 
         def joint(self, msg):
+            """Mark the load as held while both jaws grip and the lift is raised."""
             pos = dict(zip(msg.name, msg.position))
             if (grip_ok([pos.get(f'{side}_finger_joint', 0.) for side in ('left', 'right')])
                     and pos.get('gripper_lift_joint', 0.) > .010):
@@ -30,6 +34,7 @@ def main(args=None):
                 self.held = None
 
         def scan(self, msg, offset, pub):
+            """Blank the returns that hit the held load, then republish the scan."""
             if self.held is not None and 0 <= self.get_clock().now().nanoseconds-self.held < 350e6:
                 for i in payload_mask(msg, offset).nonzero()[0]:
                     msg.ranges[int(i)] = float('nan')

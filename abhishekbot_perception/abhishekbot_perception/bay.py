@@ -122,7 +122,9 @@ def main(args=None):
     from rclpy.qos import DurabilityPolicy, QoSProfile
 
     class BayDetector(Node):
+        """ROS node that turns the saved map into one bay entrance pose."""
         def __init__(self):
+            """Subscribe to the latched map and wait for the first grid."""
             super().__init__('bay_detector')
             self.qos = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
             self.output = None
@@ -130,6 +132,7 @@ def main(args=None):
             self.get_logger().info('Waiting for the occupancy grid on /map.')
 
         def detect(self, msg):
+            """Publish the entrance pose when exactly one clear bay is found."""
             matches = find_bays(msg) if msg.header.frame_id == 'map' else []
             if len(matches) != 1:
                 if self.output is not None:

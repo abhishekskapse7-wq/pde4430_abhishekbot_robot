@@ -78,10 +78,13 @@ def main(args=None, mission=None):
     from tf2_py import TransformException
 
     def stamp(msg):
+        """Return a message header stamp in nanoseconds."""
         return Time.from_msg(msg.header.stamp).nanoseconds
 
     class Search(BasicNavigator):
+        """Nav2 navigator that adds both scans, odometry and the costmap."""
         def __init__(self):
+            """Create the subscriptions, TF listener and candidate publisher."""
             super().__init__(node_name='sphere_search')
             self.limit = self.declare_parameter('max_moves', 8).value
             self.do_approach = self.declare_parameter('approach', False).value
@@ -101,9 +104,11 @@ def main(args=None, mission=None):
                                          qos if key == 'grid' else qos_profile_sensor_data)
 
         def now(self):
+            """Return the current simulated time in nanoseconds."""
             return self.get_clock().now().nanoseconds
 
         def wait_for_navigation(self):
+            """Block until bt_navigator reports the active lifecycle state."""
             deadline = monotonic() + 180
             while rclpy.ok() and monotonic() < deadline:
                 if self.bt_state.wait_for_service(timeout_sec=1.0):
@@ -117,6 +122,7 @@ def main(args=None, mission=None):
             raise RuntimeError('bt_navigator did not become active within 180 seconds.')
 
         def ready(self):
+            """Check that localisation, Nav2 and every input are fresh."""
             if not self.initial_pose_received or not self.nav_to_pose_client.server_is_ready():
                 return False
             now = self.now()
@@ -130,6 +136,7 @@ def main(args=None, mission=None):
             return now > 0
 
         def observe(self):
+            """Collect still scan pairs and return the pose and any stable match."""
             frames = deque(maxlen=5)
             start = self.now()
             last = last_low = start
@@ -167,6 +174,7 @@ def main(args=None, mission=None):
             raise RuntimeError('No fresh stationary view. Check AMCL, TF, costmap and both scans.')
 
         def move(self, view):
+            """Drive to a viewpoint with Nav2 and stop if any input goes stale."""
             if not self.ready():
                 raise RuntimeError('Stale data before navigation. Staying stopped.')
             x, y, yaw = view
@@ -190,6 +198,7 @@ def main(args=None, mission=None):
                 raise RuntimeError('Nav2 did not reach the viewpoint. Stopping the trial.')
 
         def search(self):
+            """Visit viewpoints until the large sphere is found or the limit is hit."""
             self.info('Waiting for localisation, Nav2 and both scans. Keep teleop off.')
             visited = []
             for i in range(self.limit + 1):

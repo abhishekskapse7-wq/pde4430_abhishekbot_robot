@@ -19,7 +19,9 @@ def main(args=None):
     from rclpy.time import Time
 
     class DriveWatchdog(Node):
+        """ROS node that sits between /cmd_vel and the drive controller."""
         def __init__(self):
+            """Connect /cmd_vel to /drive/guarded_cmd_vel and start the timer."""
             super().__init__('drive_watchdog')
             self.pub = self.create_publisher(TwistStamped, '/drive/guarded_cmd_vel', 1)
             self.stamp = self.received = 0.0
@@ -29,12 +31,14 @@ def main(args=None):
             self.create_timer(0.1, self.check, clock=self.steady)
 
         def stop(self):
+            """Publish a zero velocity to the drive controller."""
             zero = TwistStamped()
             zero.header.stamp = self.get_clock().now().to_msg()
             self.pub.publish(zero)
             self.moving = False
 
         def command(self, msg):
+            """Forward a fresh, finite velocity command or stop on a bad one."""
             stamp = Time.from_msg(msg.header.stamp).nanoseconds / 1e9
             now = self.get_clock().now().nanoseconds / 1e9
             wall = monotonic()
@@ -51,6 +55,7 @@ def main(args=None):
             self.pub.publish(msg)
 
         def check(self):
+            """Send zero velocity when commands stop arriving."""
             now = self.get_clock().now().nanoseconds / 1e9
             if self.moving and expired(now, monotonic(), self.stamp, self.received):
                 self.stop()

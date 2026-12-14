@@ -30,6 +30,7 @@ def main():
     jaws = node.create_publisher(Float64, "/gripper/position_cmd", 10)
 
     def send_velocity(linear, angular):
+        """Publish one stamped velocity command."""
         cmd = TwistStamped()
         cmd.header.stamp = node.get_clock().now().to_msg()
         cmd.twist.linear.x = linear

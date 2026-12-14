@@ -29,23 +29,28 @@ def main(args=None):
     lift = node.create_publisher(Float64, '/gripper/lift_cmd', 1)
 
     def now():
+        """Return the current simulated time in nanoseconds."""
         return node.get_clock().now().nanoseconds
 
     def drive(speed=0.0):
+        """Publish one stamped forward velocity command."""
         msg = TwistStamped()
         msg.header.stamp = node.get_clock().now().to_msg()
         msg.twist.linear.x = speed
         vel.publish(msg)
 
     def ready():
+        """Check that joint states, odometry and both scans are fresh."""
         return (len(data) == 4 and now() > 0 and
                 all(-1e8 < now() - Time.from_msg(m.header.stamp).nanoseconds < 6e8
                     for m in data.values()))
 
     def joints():
+        """Return the latest joint positions by name."""
         return dict(zip(data['joint_states'].name, data['joint_states'].position))
 
     def check_joint(label, pub, target, names):
+        """Send one gripper target and wait for the joints to reach it."""
         log.info(label)
         start, deadline = now(), monotonic() + 75
         last = -1000000000
