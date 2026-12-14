@@ -57,7 +57,7 @@ def generate_launch_description():
             Node(package='abhishekbot_teleop', executable='gripper_targets',
                  parameters=[clock], output='screen'),
             Node(package='abhishekbot_teleop', executable='check_control',
-                 condition=IfCondition(LaunchConfiguration('check')),
+                 condition=IfCondition(LaunchConfiguration('check', default='false')),
                  parameters=[clock], output='screen'),
             LogInfo(msg='CONTROL READY: drive, joint states, jaws and lift activated.'),
         ]
