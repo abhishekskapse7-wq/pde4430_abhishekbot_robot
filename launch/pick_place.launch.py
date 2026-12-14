@@ -1,4 +1,4 @@
-"""Launch one contact-only grasp trial in a new assessment world."""
+"""Launch Gazebo, Nav2 and the grasp or delivery trial."""
 
 from pathlib import Path
 from tempfile import NamedTemporaryFile
@@ -9,7 +9,7 @@ from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, RegisterEventHandler
 from launch.event_handlers import OnProcessIO
 from launch.launch_description_sources import PythonLaunchDescriptionSource
-from launch.substitutions import LaunchConfiguration
+from launch.substitutions import LaunchConfiguration, PythonExpression
 from launch_ros.actions import Node, SetParametersFromFile
 from launch_ros.parameter_descriptions import ParameterValue
 
@@ -66,6 +66,8 @@ def generate_launch_description():
                                   'use_composition': 'False'}.items()),
             Node(package='abhishekbot_perception', executable='pick_place',
                  parameters=[{'use_sim_time': True, 'object_kind': LaunchConfiguration('target'),
+                              'sequence': ParameterValue(LaunchConfiguration('sequence'),
+                                                         value_type=bool),
                               'deliver': ParameterValue(LaunchConfiguration('deliver'),
                                                         value_type=bool)}], output='screen'),
         ]
@@ -74,6 +76,13 @@ def generate_launch_description():
         DeclareLaunchArgument('target', default_value='small_sphere',
                               choices=['small_sphere', 'cylinder']),
         DeclareLaunchArgument('deliver', default_value='false', choices=['true', 'false']),
+        DeclareLaunchArgument(
+            'sequence',
+            default_value=PythonExpression([
+                "'true' if '", LaunchConfiguration('deliver'), "' == 'true' and '",
+                LaunchConfiguration('target'), "' == 'small_sphere' else 'false'"]),
+            choices=['true', 'false'],
+            description='Deliver the small sphere followed by the cylinder.'),
         DeclareLaunchArgument('layout', default_value='fixed', choices=['fixed', 'random']),
         DeclareLaunchArgument('seed', default_value='-1'),
         RegisterEventHandler(OnProcessIO(on_stdout=start, on_stderr=start)),
