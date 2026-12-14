@@ -1,0 +1,84 @@
+"""Launch one contact-only grasp trial in a new assessment world."""
+
+from pathlib import Path
+from tempfile import NamedTemporaryFile
+
+import yaml
+from ament_index_python.packages import get_package_share_directory
+from launch import LaunchDescription
+from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, RegisterEventHandler
+from launch.event_handlers import OnProcessIO
+from launch.launch_description_sources import PythonLaunchDescriptionSource
+from launch.substitutions import LaunchConfiguration
+from launch_ros.actions import Node, SetParametersFromFile
+from launch_ros.parameter_descriptions import ParameterValue
+
+
+def pickup_params(repo):
+    """Use gentler motion and account for the carried object in both costmaps."""
+    params = yaml.safe_load((repo/'config/nav2_params.yaml').read_text())
+    params['amcl']['ros__parameters']['scan_topic'] = '/carry/scan'
+    for name in ('global_costmap', 'local_costmap'):
+        layer = params[name][name]['ros__parameters']
+        layer['footprint'] = '[[0.33,0.21],[0.33,-0.21],[-0.25,-0.21],[-0.25,0.21]]'
+        for label in ('scan', 'low_scan'):
+            sensor = layer['obstacle_layer'][label]
+            sensor['topic'] = '/carry' + sensor['topic']
+    params['collision_monitor']['ros__parameters']['scan']['topic'] = '/carry/scan'
+    controller = params['controller_server']['ros__parameters']
+    controller['FollowPath'].update(desired_linear_vel=0.18, rotate_to_heading_angular_vel=0.5)
+    controller['progress_checker'].update(required_movement_radius=0.15,
+                                          movement_time_allowance=18.0)
+    controller['general_goal_checker'].update(xy_goal_tolerance=0.09, yaw_goal_tolerance=0.14)
+    with NamedTemporaryFile(mode='w', suffix='.yaml', delete=False) as f:
+        yaml.safe_dump(params, f)
+        return f.name
+
+
+def generate_launch_description():
+    folder = Path(__file__).resolve().parent
+    repo = folder.parent
+    nav2 = Path(get_package_share_directory('nav2_bringup'))
+    started = False
+    lines = {}
+
+    def start(event):
+        nonlocal started
+        if started or not any(arg.endswith('spawn_objects.py') for arg in event.cmd):
+            return
+        key = event.from_stdout
+        lines[key] = (lines.get(key, b'') + event.text)[-4096:]
+        if b'All three objects spawned.' not in lines[key]:
+            return
+        started = True
+        return [
+            Node(package='ros_gz_bridge', executable='parameter_bridge', name='pick_bridge',
+                 arguments=['/gripper/lift_cmd@std_msgs/msg/Float64]gz.msgs.Double',
+                            '/joint_states@sensor_msgs/msg/JointState[gz.msgs.Model'],
+                 output='screen'),
+            Node(package='abhishekbot_perception', executable='payload_scan',
+                 parameters=[{'use_sim_time': True}], output='screen'),
+            SetParametersFromFile(str(repo/'config/navigation_heartbeat.yaml')),
+            IncludeLaunchDescription(
+                PythonLaunchDescriptionSource(str(nav2/'launch/bringup_launch.py')),
+                launch_arguments={'map': str(repo/'maps/assessment_bay.yaml'),
+                                  'params_file': pickup_params(repo), 'use_sim_time': 'true',
+                                  'use_composition': 'False'}.items()),
+            Node(package='abhishekbot_perception', executable='pick_place',
+                 parameters=[{'use_sim_time': True, 'object_kind': LaunchConfiguration('target'),
+                              'deliver': ParameterValue(LaunchConfiguration('deliver'),
+                                                        value_type=bool)}], output='screen'),
+        ]
+
+    return LaunchDescription([
+        DeclareLaunchArgument('target', default_value='small_sphere',
+                              choices=['small_sphere', 'cylinder']),
+        DeclareLaunchArgument('deliver', default_value='false', choices=['true', 'false']),
+        DeclareLaunchArgument('layout', default_value='fixed', choices=['fixed', 'random']),
+        DeclareLaunchArgument('seed', default_value='-1'),
+        RegisterEventHandler(OnProcessIO(on_stdout=start, on_stderr=start)),
+        IncludeLaunchDescription(
+            PythonLaunchDescriptionSource(str(folder/'assessment_demo.launch.py')),
+            launch_arguments={name: LaunchConfiguration(name)
+                              for name in ('layout', 'seed')}.items()),
+    ])

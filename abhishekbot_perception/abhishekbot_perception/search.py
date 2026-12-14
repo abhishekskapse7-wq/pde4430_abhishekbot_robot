@@ -62,7 +62,7 @@ def stable(frames):
     return centre, votes
 
 
-def main(args=None):
+def main(args=None, mission=None):
     """Use Nav2 for motion and publish a map point only after stopping."""
     import rclpy
     from geometry_msgs.msg import PointStamped, PoseStamped
@@ -181,6 +181,8 @@ def main(args=None):
             started = self.now()
             deadline = monotonic() + 360
             while not self.isTaskComplete():
+                if getattr(self, 'grip_monitor', None):
+                    self.grip_monitor()
                 if self.now() - started > 45e9 or monotonic() > deadline:
                     raise RuntimeError('Viewpoint timed out.')
                 if not self.ready():
@@ -229,6 +231,8 @@ def main(args=None):
     try:
         node.info('Waiting for Nav2 activation.')
         node.wait_for_navigation()
+        if mission is not None:
+            return mission(node)
         return node.search()
     except (RuntimeError, KeyboardInterrupt) as exc:
         if rclpy.ok() and not isinstance(exc, KeyboardInterrupt):
