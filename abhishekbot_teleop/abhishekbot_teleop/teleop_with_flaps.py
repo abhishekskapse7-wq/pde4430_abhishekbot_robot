@@ -56,7 +56,7 @@ def main():
                 if key in JAW_TARGETS:
                     if jaws.get_subscription_count() == 0:
                         print("No ROS subscriber for the jaws yet. "
-                              "Check the bridge and press the key again.")
+                              "Check gripper_targets and press the key again.")
                     else:
                         jaws.publish(Float64(data=JAW_TARGETS[key]))
             if time.monotonic() - last_drive > 0.6:

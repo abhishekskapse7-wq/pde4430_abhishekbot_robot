@@ -1,32 +1,6 @@
 <launch>
   <arg name="spawn_objects" default="false"/>
-
-  <include file="$(find-pkg-share assessment_bay)/launch/assessment_bay.launch.py">
+  <include file="$(dirname)/teleop_demo.launch.py">
     <arg name="spawn_objects" value="$(var spawn_objects)"/>
   </include>
-
-  <node pkg="ros_gz_sim" exec="create" output="screen"
-        args="-world assessment_bay -name abhishekbot
-              -file $(env HOME)/pde4430_ws/src/pde4430_abhishekbot_robot/urdf/pde4430_mobile_robot.urdf
-              -x 0 -y -2.6 -z 0.05 -Y 1.5708"/>
-  <node pkg="ros_gz_bridge" exec="parameter_bridge" name="drive_bridge"
-                args="/cmd_vel@geometry_msgs/msg/TwistStamped]gz.msgs.Twist /clock@rosgraph_msgs/msg/Clock[gz.msgs.Clock /odom@nav_msgs/msg/Odometry[gz.msgs.Odometry"
-        output="screen">
-    <remap from="/cmd_vel" to="/drive/guarded_cmd_vel"/>
-  </node>
-  <node pkg="abhishekbot_teleop" exec="drive_watchdog" name="drive_watchdog" output="screen">
-    <param name="use_sim_time" value="true"/>
-  </node>
-  <node pkg="ros_gz_bridge" exec="parameter_bridge" name="lidar_bridge"
-        args="/scan@sensor_msgs/msg/LaserScan[gz.msgs.LaserScan /object_scan@sensor_msgs/msg/LaserScan[gz.msgs.LaserScan"
-        output="screen"/>
-
-  <node pkg="robot_state_publisher" exec="robot_state_publisher"
-        args="$(env HOME)/pde4430_ws/src/pde4430_abhishekbot_robot/urdf/pde4430_mobile_robot.urdf"
-        output="screen">
-    <param name="use_sim_time" value="true"/>
-  </node>
-<node pkg="ros_gz_bridge" exec="parameter_bridge" name="odom_tf_bridge"
-      args="/tf@tf2_msgs/msg/TFMessage[gz.msgs.Pose_V"
-      output="screen"/>
 </launch>

@@ -99,7 +99,7 @@ def mission(nav):
 
     def feedback():
         if nav.joints is None or not -1e8 <= nav.now()-stamp(nav.joints) <= 5e8:
-            raise RuntimeError('No fresh /joint_states. Check the gripper bridge.')
+            raise RuntimeError('No fresh /joint_states. Check joint_state_broadcaster.')
         pos = dict(zip(nav.joints.name, nav.joints.position))
         keys = ('left_finger_joint', 'right_finger_joint', 'gripper_lift_joint')
         if any(k not in pos for k in keys):
@@ -362,7 +362,7 @@ def mission(nav):
         nonlocal kind
         deadline = monotonic()+180
         next_log = 0.
-        reason = 'Waiting for navigation, map, scans and gripper bridges.'
+        reason = 'Waiting for navigation, map, scans and gripper controllers.'
         while monotonic() < deadline:
             rclpy.spin_once(nav, timeout_sec=.1)
             if (nav.ready() and nav.empty_map is not None and nav.joints is not None
@@ -378,7 +378,7 @@ def mission(nav):
                     nav.info('Map pose and gripper feedback ready.')
                     break
             else:
-                reason = 'Waiting for navigation, map, scans and gripper bridges.'
+                reason = 'Waiting for navigation, map, scans and gripper controllers.'
             if monotonic() >= next_log:
                 nav.info(reason)
                 next_log = monotonic()+10.

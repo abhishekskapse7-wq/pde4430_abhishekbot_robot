@@ -52,10 +52,6 @@ def generate_launch_description():
             return
         started = True
         return [
-            Node(package='ros_gz_bridge', executable='parameter_bridge', name='pick_bridge',
-                 arguments=['/gripper/lift_cmd@std_msgs/msg/Float64]gz.msgs.Double',
-                            '/joint_states@sensor_msgs/msg/JointState[gz.msgs.Model'],
-                 output='screen'),
             Node(package='abhishekbot_perception', executable='payload_scan',
                  parameters=[{'use_sim_time': True}], output='screen'),
             SetParametersFromFile(str(repo/'config/navigation_heartbeat.yaml')),
