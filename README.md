@@ -1,20 +1,40 @@
-# PDE4430 Mobile Robotics — AbhishekBot
+# AbhishekBot | PDE4430 Mobile Robotics
 
-AbhishekBot is my differential-drive robot for the PDE4430 assessment arena. I tested driving and the two front gripper flaps from the keyboard, mapped the arena with lidar, and used Nav2 to drive towards a goal selected in RViz. In the navigation trial I observed the robot follow a planned route around obstacles with keyboard teleop closed.
+I built a differential-drive robot to find objects in the assessment arena, pick them up with two sliding jaws and carry them into the loading bay. **The course checker confirmed 2 of 3 objects inside the bay** in the fixed layout.
 
-## Setup
+| Object | Result | Evidence |
+| --- | --- | --- |
+| Small red sphere | Picked up and delivered first | [Bay checker output](results/bay_status.txt) |
+| Green cylinder | Picked up and delivered second | [Bay checker output](results/bay_status.txt) |
+| Large blue sphere | Found and approached in a separate trial | [Search log](results/large_sphere_search.txt) |
 
-I used Ubuntu in VirtualBox, ROS 2 Jazzy and Gazebo Harmonic. This project uses the professor's [assessment world](https://github.com/sameerkishore/ros2_assessment_world) for the arena and [PushBot navigation package](https://github.com/sameerkishore/pde4430-pushbot/tree/main/pushbot_navigation) for SLAM parameters, the original Nav2 settings and the RViz view. The robot, keyboard controls, launch files and saved assessment map are in this repository.
+The jaws open to 0.26 m. Both smaller objects are 0.20 m across. The blue sphere is 0.60 m across, so I stopped the robot in front of it and verified the detection. Picking it up would require a different gripper.
 
-Place all three repositories in `~/pde4430_ws/src`. The arena launch expects this checkout at `~/pde4430_ws/src/pde4430_abhishekbot_robot`. With the course dependencies installed (including `slam_toolbox`, `nav2_map_server` and `nav2_bringup`), build from the workspace root:
+## Run the two deliveries
+
+I used Ubuntu in VirtualBox with ROS 2 Jazzy and Gazebo Harmonic. The commands below assume ROS, colcon, Git and rosdep are installed and rosdep is initialised. The [arena launch](launch/assessment.launch.xml) expects the checkout path shown here.
+
+For a **new workspace**, clone the robot and both course repositories once. Skip the clone commands for repositories you already have.
+
+```bash
+mkdir -p ~/pde4430_ws/src
+cd ~/pde4430_ws/src
+git clone https://github.com/abhishekskapse7-wq/pde4430_abhishekbot_robot.git
+git clone https://github.com/sameerkishore/ros2_assessment_world.git
+git clone https://github.com/sameerkishore/pde4430-pushbot.git
+```
+
+Install dependencies and build from the workspace root.
 
 ```bash
 source /opt/ros/jazzy/setup.bash
 cd ~/pde4430_ws
+sudo apt install ros-jazzy-ros-gz ros-jazzy-navigation2 ros-jazzy-nav2-bringup ros-jazzy-slam-toolbox
+rosdep install --from-paths src --ignore-src -r -y
 colcon build --symlink-install --packages-up-to assessment_bay pushbot_navigation abhishekbot_teleop abhishekbot_navigation abhishekbot_perception
 ```
 
-In each terminal used below, load the workspace and enter the robot repository:
+In each new terminal, load the workspace and enter the project.
 
 ```bash
 source /opt/ros/jazzy/setup.bash
@@ -22,391 +42,85 @@ source ~/pde4430_ws/install/setup.bash
 cd ~/pde4430_ws/src/pde4430_abhishekbot_robot
 ```
 
-## Start the arena and test the flaps
-
-In terminal 1, start the simulation and leave it running:
+**Start the full trial with one command.** Close any earlier simulation and keyboard controller first. This launch starts Gazebo, spawns the robot and three objects, starts the bridges and Nav2, and runs the pickup sequence.
 
 ```bash
-ros2 launch "$PWD/launch/teleop_demo.launch.py"
+ros2 launch "$PWD/launch/pick_place.launch.py" deliver:=true sequence:=true
 ```
 
-In terminal 2, run `gz model --list` and look for `abhishekbot`. During one trial the arena opened with only its static models. The ROS bridge accepted flap commands, but Gazebo showed no subscriber on `/gripper/position_cmd`. Once I spawned the robot in the running world, both flaps responded. If the arena is running and the robot is missing, use:
+Watch for `BAY DETECTED`, then `FOUND small_sphere`, `LIFT CHECK` and `DELIVERY`. After releasing the sphere the robot backs out, checks the placement with LiDAR and searches for the cylinder. A successful navigation goal only confirms arrival. I check the object positions separately after release.
+
+### Check the score
+
+Leave Gazebo running and unpaused. In a second terminal start the professor's checker. It uses Gazebo ground truth **only for assessment**. No robot node reads the score or the simulator's object poses.
 
 ```bash
-ros2 run ros_gz_sim create -world assessment_bay -name abhishekbot \
-  -file "$PWD/urdf/pde4430_mobile_robot.urdf" -x 0 -y -2.6 -z 0.05 -Y 1.5708
+ros2 launch assessment_bay bay_checker.launch.py
 ```
 
-Start the keyboard node in terminal 2:
+Once the checker says it is running, use a third terminal.
 
 ```bash
-ros2 run abhishekbot_teleop teleop_with_flaps --ros-args -p use_sim_time:=true
+timeout 30s ros2 topic echo /assessment/bay_status std_msgs/msg/String --once
 ```
 
-| Keys | What I tested |
-| --- | --- |
-| Hold `i` or `,` | Drive forward or reverse |
-| Hold `j` or `l` | Turn left or right |
-| `k` | Stop the wheels |
-| `c` and `o` | Close and open both front flaps |
-| `q` | Stop and exit keyboard control |
+My [recorded result](results/bay_status.txt) was `2/3 in bay | large_sphere: out, small_sphere: IN, cylinder: IN`. The entire footprint of each object must clear the inner edge of the yellow strip. If the command times out, check that the simulation is playing and that `ros2 topic info /assessment/bay_status` shows a publisher.
 
-## Map the arena with lidar
+## How the robot makes decisions
 
-I mapped the walls, nine fixed obstacles and goal bay before spawning movable objects so the saved map can be reused across object layouts. To repeat the mapping trial, run the following in terminal 3 while driving from terminal 2:
+1. **Map and localise.** I drove the empty arena with SLAM Toolbox and saved the [map](maps/assessment_bay.yaml) at 5 cm per cell. Mapping before spawning objects keeps movable targets out of the permanent obstacle map. AMCL uses the map, wheel odometry and the upper LiDAR to localise the robot.
+2. **Find the bay.** The [bay detector](abhishekbot_perception/abhishekbot_perception/bay.py) looks for two side walls, a back wall and a clear opening. It estimates the entrance midpoint and inward direction from the map. I checked the arrow in RViz. The yellow strip is visual only, so I use the wall ends as the reference for placing each load.
+3. **Find an object.** The lower LiDAR scans at 4 cm and the upper one at 26 cm. The small sphere appears only in the lower scan. An upright cylinder gives a similar radius at both heights. I compare these returns with the empty map to reject fixed posts. The colour names describe the arena objects. The detector uses geometry. If the view is unclear, the robot turns or chooses another clear viewpoint from the costmap.
+4. **Approach and grasp.** Nav2 plans a route with NavFn and follows it with Regulated Pure Pursuit. Near the object, the [pickup node](abhishekbot_perception/abhishekbot_perception/pick_place.py) centres the jaws using fresh scans, closes them and checks both finger positions before lifting. If the jaws close empty on the cylinder, it checks the scans before one retry.
+5. **Carry and release.** I use the detected bay direction to place the sphere further in, leaving room for the cylinder near the entrance. The robot lowers the load, opens the jaws, reverses and scans again. Targets come from live scans and the mapped walls. The separate two-goal navigation exercise uses predefined test points and is never called during delivery.
 
-```bash
-ros2 launch pushbot_navigation slam.launch.py
-```
+## What changed during testing
 
-I used the `map` fixed frame in RViz with Map, TF and LaserScan displays. When finished driving, press `q` in terminal 2 and save the map there while SLAM is still running. Use a new output name to preserve the submitted map:
+The robot once stopped just after picking up the red sphere. At a 22 mm lift the slider housings reached 264 mm, across the 260 mm LiDAR plane. Lowering the lift to **15 mm** let the robot continue. That observation is consistent with the gripper obstructing the scan. I kept collision monitoring enabled. The [payload filter](abhishekbot_perception/abhishekbot_perception/payload_scan.py) excludes returns close to a confirmed load from the navigation scans while retaining the raw scans for detection.
 
-```bash
-ros2 run nav2_map_server map_saver_cli -t /map -f maps/assessment_trial --fmt png --ros-args -p save_map_timeout:=30.0
-```
+| Motion | First trial | Faster trial |
+| --- | ---: | ---: |
+| Open-floor cruise | 0.50 m/s | 0.50 m/s |
+| Pickup approach limit | 0.072 m/s | 0.120 m/s |
+| Bay entry | 0.16 m/s | 0.22 m/s |
+| Reverse after release | 0.105 m/s | 0.160 m/s |
 
-The navigation launch uses the committed [map YAML](maps/assessment_bay.yaml) and [occupancy image](maps/assessment_bay.png), with a resolution of 0.05 m per pixel.
+These are commanded limits. I kept the final slowdown near the jaws and observed both deliveries again in Gazebo with the faster settings. The saved checker output above is from the first trial. I have not measured a time saving or established a success rate across random layouts.
 
-## Navigate on the saved map
+## Other experiments
 
-Keep Gazebo running. Exit teleop and stop SLAM before starting navigation. To reproduce the navigation trial, use the saved map directly and launch Nav2 in terminal 2:
+Run one simulation launch at a time. Two Gazebo servers caused competing clock readings during my tests. If TF reports repeated time jumps, check `ros2 topic info /clock` and `ps -eo pid,etime,args | grep '[g]z sim server'` for duplicates.
 
-```bash
-ros2 launch "$PWD/launch/navigation.launch.py"
-```
-
-In terminal 3, verify that the navigator is active and `/navigate_to_pose` has one action server. Then open RViz:
-
-```bash
-ros2 lifecycle get /bt_navigator
-ros2 action info /navigate_to_pose
-rviz2 -d "$(ros2 pkg prefix --share pushbot_navigation)/rviz/nav.rviz" --ros-args -p use_sim_time:=true
-```
-
-Use **2D Pose Estimate** to mark the robot's current position and heading. Check that the live lidar points align with the mapped walls. Use **Nav2 Goal** to select clear floor beyond an obstacle and drag the arrow to set the final heading. If the tool is missing, use the toolbar **+** to add **nav2_rviz_plugins → GoalTool**.
-
-During my first trial, the Nav2 container exited with code `-6`. RViz stayed open, but `/navigate_to_pose` showed zero action servers. I relaunched with `use_composition:=False` so the servers ran in separate processes. I verified that `/bt_navigator` was active and observed autonomous motion and obstacle avoidance. The cause of the original crash is still open.
-
-
-## Navigation speed
-
-I copied the course Nav2 settings into [my configuration](config/nav2_params.yaml) so I could tune the robot without changing the course package. I set the desired forward speed and the Gazebo drive limit to 0.50 m/s. I checked the loaded setting with `ros2 param get /controller_server FollowPath.desired_linear_vel`. It returned `0.5`. I used this check to confirm that Nav2 loaded my configuration.
-
-## Autonomous waypoint navigation using Nav2 Simple Commander
-
-After successfully testing navigation through RViz, I developed a
-Python node that allows my robot to navigate through multiple
-waypoints automatically.
-
-I used Nav2 Simple Commander because it provides a Python interface
-to the existing navigation system and allows me to monitor whether
-each navigation goal succeeds before proceeding to the next one.
-
-### Running the waypoint node
-
-```bash
-ros2 run abhishekbot_navigation two_goals --ros-args -p use_sim_time:=true
-```
-
-Gazebo and Nav2 must be running, with the robot correctly localised.
-
-### Test results
-
-| Waypoint | X (m) | Y (m) | Result |
-|----------|-------|-------|--------|
-| 1 | 0.8 | 0.0 | Succeeded |
-| 2 | 1.8 | 0.2 | Succeeded |
-
-The robot successfully navigated to both destinations in sequence.
-The second goal was sent only after the first goal succeeded.
-
-### Current limitations
-
-The waypoint coordinates are predefined for testing autonomous
-navigation. The next stage is to obtain target coordinates through
-sensor-based object detection so that the robot can respond to
-objects placed at random locations.
-
-## Dual LiDAR integration and visualisation
-
-I added two LiDAR sensors at different heights to improve my robot's ability to observe its surroundings and detect objects of different sizes.
-
-| Parameter | Main LiDAR | Object LiDAR |
-|---|---|---|
-| Topic | /scan | /object_scan |
-| Height | 0.26 m | 0.04 m |
-| Field of view | 360 degrees | 120 degrees |
-| Maximum range | 12 m | 3 m |
-| Update frequency | 15 Hz | 15 Hz |
-| RViz colour | Red | Green |
-
-### Why I used two LiDAR sensors
-
-The main LiDAR is mounted high enough to detect the arena walls and obstacles. However, the small sphere is only 0.20 m tall, meaning the main LiDAR scans above it.
-
-I therefore positioned a second LiDAR closer to the ground to detect smaller objects in front of the gripper. This also provides a second set of measurements that I can use for object detection.
-
-### Running the visualisation
-
-I added both sensor topics to the assessment launch file and created a dedicated RViz configuration to make the setup repeatable.
-
-Start the simulation with the assessment objects:
-
-```bash
-ros2 launch "$PWD/launch/assessment_demo.launch.py"
-```
-
-Open the dual LiDAR visualisation in another terminal from the repository directory:
-
-```bash
-LIBGL_ALWAYS_SOFTWARE=1 ros2 run rviz2 rviz2 -d "$PWD/rviz/dual_lidar.rviz" --ros-args -p use_sim_time:=true
-```
-
-### Testing and observations
-
-I confirmed that both sensors were publishing LaserScan messages and visualised their readings simultaneously in RViz. I used different colours to distinguish the measurements and selected base_footprint as the fixed frame to observe the readings relative to the robot.
-
-### Current limitations
-
-Both sensors provide distance measurements. They cannot directly identify object colours or distinguish movable objects from permanent obstacles.
-
-My next step is to process these measurements alongside the saved map to identify potential objects and estimate their positions without relying on predefined coordinates or Gazebo ground-truth data.
-
-## Launching the complete assessment environment
-
-I created a dedicated launch file to start my robot, the assessment arena, both LiDAR sensors, the gripper controls and all three coursework objects using a single command.
-
-### Running the assessment arena
-
-```bash
-ros2 launch "$PWD/launch/assessment_demo.launch.py"
-```
-
-### Random object placement
-
-```bash
-ros2 launch "$PWD/launch/assessment_demo.launch.py" layout:=random
-```
-
-### Problem encountered and solution
-
-During testing in VirtualBox, I noticed that Gazebo listed all three objects at their correct positions, but they were not visible in the simulation window.
-
-Spawning the objects manually after Gazebo had fully loaded made them visible. This suggested a possible startup timing issue.
-
-To address this, I created a launch file that waits for the robot's LiDAR readings and checks whether the Gazebo camera is publishing before starting the coursework object spawner.
-
-I retained the original assessment world without modifying its files.
-
-### Test results
-
-| Test | Result |
-|---|---|
-| Robot spawned automatically | Successful |
-| Assessment arena loaded | Successful |
-| Large blue sphere visible | Successful |
-| Small red sphere visible | Successful |
-| Green cylinder visible | Successful |
-| Single-command startup | Successful |
-
-I verified these results after closing the previous simulation and starting a fresh session.
-
-### Current limitations
-
-The fixed object layout has been tested successfully. Randomised object placement and autonomous object delivery still require further testing.
-
-## Large sphere detection using dual LiDAR
-
-I developed a ROS 2 perception package called abhishekbot_perception to estimate the position of the large sphere using measurements from both LiDAR sensors.
-
-### Detection approach
-
-I used the known dimensions of the large sphere to identify potential circular surfaces within the laser scan readings.
-
-The detection algorithm performs the following steps.
-
-1. Converts LiDAR measurements into Cartesian coordinates.
-2. Groups neighbouring measurements into clusters.
-3. Fits circles to potential object surfaces.
-4. Rejects unsuitable shapes and smaller obstacles.
-5. Checks the estimated position against the lower LiDAR measurements when available.
-6. Calculates the distance and bearing relative to the robot.
-
-The detection algorithm does not use predefined object coordinates or Gazebo ground-truth positions.
-
-### Running the detector
-
-```bash
-ros2 run abhishekbot_perception large_sphere --ros-args -p use_sim_time:=true
-```
-
-### Experimental observations
-
-Initially, the detector reported zero matching arcs from the starting position. An obstacle appeared to obstruct the sensor's view of the large sphere.
-
-I manually moved the robot forward to obtain a clearer viewing position. Both LiDAR sensors then supported the same sphere candidate.
-
-| Measurement | Observed result |
-|---|---|
-| Relative X position | 1.57 m |
-| Relative Y position | -2.20 m |
-| Estimated distance | 2.70 m |
-| Bearing | -54.5 degrees |
-| Sensor agreement | Both LiDAR sensors |
-
-The readings remained consistent across repeated measurements while the robot was stationary.
-
-### Limitations and further development
-
-The current implementation identifies the large sphere through its geometric characteristics. It cannot identify colour directly, and obstacles can obstruct its view.
-
-I repositioned the robot manually in this first trial. In the next trial, my search node chose a viewpoint and Nav2 drove the robot there.
-
-## Autonomous search trial
-
-A pillar can hide the large sphere from the start pad. Turning in place gives the upper 360-degree LiDAR almost the same view. I use Nav2 to move to a new viewpoint, then check the scans while stationary.
-
-From the repository root after setup, close any earlier Gazebo, teleop and Nav2 sessions. This command starts a **moving simulation** from the start pad. It uses the saved map and the configured AMCL initial pose. Keep the simulation playing.
-
-```bash
-ros2 launch "$PWD/launch/search_sphere.launch.py"
-```
-
-The launch waits for the course spawner to report that all three objects were created. If that message changes or an object fails to spawn, the search stays off. For a random layout, add `layout:=random seed:=42`. The seed controls the spawner only.
-
-The search node checks its starting view before sending a goal. It scores short moves on the live global costmap using heading, clearance and distance from visited positions. Both costmaps include the gripper footprint and lower scan. Nav2 plans and drives to each viewpoint. The node reuses the circle detector directly, so leave the standalone detector closed.
-
-I require five consistent main scans and supporting lower returns when the whole arc should be visible to the lower sensor. The node reports the candidate centre in the map frame on `/large_sphere/map_candidate` and stops searching. A main-only result is provisional. Search ends after at most eight moves or earlier if navigation fails or no clear new viewpoint exists. Stop the demo with Ctrl+C.
-
-### Fixed-layout search result
-
-I started Gazebo and Nav2 in separate terminals. With all three objects visible and teleop closed, I ran the following command in a third terminal.
-
-```bash
-ros2 run abhishekbot_perception search_sphere --ros-args -p use_sim_time:=true -p max_moves:=1
-```
-
-The robot found no stable arc on the start pad. My search node chose a viewpoint about 1 m ahead. Nav2 drove the robot there and it stopped to scan again. The lower LiDAR supported the upper LiDAR candidate in all five checks. I copied the [terminal output](results/large_sphere_search.txt) from this run. The coordinates below are the estimates printed by the detector.
-
-| Measurement | Result |
-|---|---|
-| Estimated centre in the map frame | x = 2.58 m, y = -2.22 m |
-| Range from the robot | 2.80 m |
-| Bearing from the robot | 50.5 degrees right |
-| Autonomous moves | 1 |
-
-Earlier, Nav2 reset after missed heartbeats and the robot continued moving after its goal was cancelled. I increased the navigation heartbeat timeout from 4 to 10 seconds and added a watchdog to send zero velocity when commands go stale.
-
-This trial demonstrated autonomous search in one fixed layout. The robot stopped when it detected a candidate 2.80 m away. The LiDAR measurements describe shape and distance, so they cannot confirm colour. I still need to test the combined launch, command loss, random layouts, approach and delivery.
-
-## Autonomous approach to the large sphere
-
-I kept the original search as the default so I can test detection separately.
-To run the approach from the repository root with the workspace built and
-sourced, close any previous simulation, Nav2 and teleop sessions first.
+### Autonomous search trial
 
 ```bash
 ros2 launch "$PWD/launch/search_sphere.launch.py" approach:=true
 ```
 
-For a random object layout, add `layout:=random`. Only the course spawner
-receives the layout and seed. My search node uses the same scan processing for
-both layouts. With the arena and navigation already running separately, I can
-instead run just the search node in a third terminal.
+In the [search trial](results/large_sphere_search.txt) the robot moved once before both scans agreed on the large sphere at 2.80 m. In the approach trial, it stopped 1.07 m from the estimated centre at a bearing of -3.9 degrees, with lower LiDAR agreement in five out of five observations. The approach node left the gripper unchanged. [Detector details](abhishekbot_perception/README.md)
+
+### Mapping, navigation and manual control
+
+| Task | Command |
+| --- | --- |
+| Start an empty arena | `ros2 launch "$PWD/launch/teleop_demo.launch.py"` |
+| Drive and test the jaws in a second terminal | `ros2 run abhishekbot_teleop teleop_with_flaps --ros-args -p use_sim_time:=true` |
+| Map while driving | `ros2 launch pushbot_navigation slam.launch.py` |
+| Save a separate map while SLAM runs | `ros2 run nav2_map_server map_saver_cli -f maps/assessment_trial --fmt png` |
+| Start Nav2 after stopping SLAM and keyboard control | `ros2 launch "$PWD/launch/navigation.launch.py"` |
+| Run my two-goal navigation exercise with Nav2 active | `ros2 run abhishekbot_navigation two_goals --ros-args -p use_sim_time:=true` |
+| Inspect the bay in RViz with other map servers stopped | `ros2 launch "$PWD/launch/detect_bay.launch.py"` |
+
+Hold `i` or `,` to drive, `j` or `l` to turn and `k` to stop. Use `o` to open, `c` to close and `q` to quit. For manual navigation, open the course view with `rviz2 -d "$(ros2 pkg prefix --share pushbot_navigation)/rviz/nav.rviz" --ros-args -p use_sim_time:=true`. Check the scan against the walls before setting a Nav2 goal.
+
+### Repeat with a different layout
 
 ```bash
-ros2 run abhishekbot_perception search_sphere --ros-args -p use_sim_time:=true -p approach:=true
+ros2 launch "$PWD/launch/pick_place.launch.py" deliver:=true sequence:=true layout:=random seed:=42
 ```
 
-### How the robot decides where to stop
+The seed makes this proposed test repeatable. Occlusion, a blocked approach or a tipped cylinder can prevent a reliable grasp. I would record the seed, checker result and the stage where each failed attempt stopped.
 
-1. I fit arcs to the upper LiDAR returns on `/scan` and check for a smaller
-   cross-section on `/object_scan`. Both topics carry `sensor_msgs/msg/LaserScan`.
-   The approach requires five consistent upper scans and at least three lower
-   confirmations. LiDAR identifies the large sphere by geometry. It cannot
-   verify its blue colour.
-2. Only after detection, I use the robot transform at the scan time to express
-   the measured centre in the map frame. The node publishes a
-   `geometry_msgs/msg/PointStamped` on `/large_sphere/map_candidate` for RViz.
-   It never reads Gazebo object poses, saved results or a list of target points.
-3. The node samples poses facing the sphere and screens possible corridors on
-   `/global_costmap/costmap` (`nav_msgs/msg/OccupancyGrid`). A pillar can block a
-   direct approach, so the check includes curved corridors. Nav2 plans and
-   executes the route using the `NavigateToPose` action. The approach adds
-   at most one navigation goal after the search.
-4. I chose 0.95 m from the base origin to the estimated centre. Subtracting
-   the 0.30 m sphere radius and 0.25 m front footprint leaves a nominal
-   0.40 m gap for this non-contact trial. After stopping I repeat the scan
-   check. I accept a range of 0.75 to 1.15 m, a bearing within 25 degrees
-   of forward and a centre shift of at most 0.20 m. These are test tolerances.
-   The gripper stays unchanged.
+## Credits
 
-### Trial status
-
-Offline tests use synthetic laser returns and simulated navigation responses.
-The first Gazebo approach trial was successful. Look for `APPROACH VERIFIED` and
-record the final range, bearing, scan agreement and any contact observed.
-If the view is ambiguous, the checks can stop the trial without a verified
-approach. Press Ctrl+C to release the displayed detection after the trial.
-
-### Autonomous approach experimental results
-
-After completing the autonomous search, I extended the system
-to approach the detected large sphere using Nav2.
-
-The robot calculated its approach goal from live LiDAR readings
-without using predefined object coordinates or Gazebo ground-truth
-positions.
-
-| Measurement | Observed result |
-|---|---|
-| Navigation goal | Successful |
-| Final distance from sphere centre | 1.07 m |
-| Final bearing | -3.9 degrees |
-| Estimated map position variation | 0.01 m |
-| Lower LiDAR confirmation | 5/5 |
-
-The robot stopped facing the sphere and performed another
-sensor check to confirm its position.
-
-I deliberately maintained clearance during this experiment
-to evaluate navigation and detection independently before
-introducing physical interaction.
-
-This experiment demonstrated autonomous approach in the fixed
-layout. Further testing is required with random object layouts
-to evaluate reliability.
-
-The next stage is to identify the loading bay and develop
-a controlled pushing strategy using physical contact.
-
-### Autonomous approach experimental results
-
-After completing the autonomous search, I extended the system
-to approach the detected large sphere using Nav2.
-
-The robot calculated its approach goal from live LiDAR readings
-without using predefined object coordinates or Gazebo ground-truth
-positions.
-
-| Measurement | Observed result |
-|---|---|
-| Navigation goal | Successful |
-| Final distance from sphere centre | 1.07 m |
-| Final bearing | -3.9 degrees |
-| Estimated map position variation | 0.01 m |
-| Lower LiDAR confirmation | 5/5 |
-
-The robot stopped facing the sphere and performed another
-sensor check to confirm its position.
-
-I deliberately maintained clearance during this experiment
-to evaluate navigation and detection independently before
-introducing physical interaction.
-
-This experiment demonstrated autonomous approach in the fixed
-layout. Further testing is required with random object layouts
-to evaluate reliability.
-
-The next stage is to identify the loading bay and develop
-a controlled pushing strategy using physical contact.
+I used the [course assessment world and checker](https://github.com/sameerkishore/ros2_assessment_world) and adapted the [PushBot navigation configuration](https://github.com/sameerkishore/pde4430-pushbot) for my [robot](urdf/pde4430_mobile_robot.urdf). The [Nav2 settings](config/nav2_params.yaml), maps, control nodes and launch files for these trials are included here.
