@@ -218,6 +218,7 @@ In the [search trial](results/large_sphere_search.txt) the robot moved once befo
 | Task | Command |
 | --- | --- |
 | Start an empty arena | `ros2 launch "$PWD/launch/teleop_demo.launch.py"` |
+| Start the arena with the robot and all three objects | `ros2 launch "$PWD/launch/assessment_demo.launch.py"` |
 | Drive and test the jaws in a second terminal | `ros2 run abhishekbot_teleop teleop_with_flaps --ros-args -p use_sim_time:=true` |
 | Map while driving | `ros2 launch pushbot_navigation slam.launch.py` |
 | Save a separate map while SLAM runs | `ros2 run nav2_map_server map_saver_cli -f maps/assessment_trial --fmt png` |
