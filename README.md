@@ -187,6 +187,16 @@ The [mission](abhishekbot_perception/abhishekbot_perception/pick_place.py) chang
 
 Run one simulation launch at a time. Two Gazebo servers caused competing clock readings during my tests. If TF reports repeated time jumps, check `ros2 topic info /clock` and `ps -eo pid,etime,args | grep '[g]z sim server'` for duplicates.
 
+### Empty fork test on the blue sphere branch
+
+I tested retractable forks on the empty start pad before attempting a lift with the large sphere. With other simulations closed, run this from the project folder after building and sourcing the workspace.
+
+```bash
+ros2 launch "$PWD/launch/blue_forks.launch.py"
+```
+
+The [test](abhishekbot_teleop/abhishekbot_teleop/check_forks.py) commands each of the three slides per side to extend 114 mm (342 mm total per fork), moves each jaw 55 mm inward and requests a 15 mm lift. It then lowers, opens and retracts. The [joint feedback check passed](results/empty_fork_check.txt). This tests unloaded motion only. Lifting and carrying the blue sphere remain unverified. The regular delivery launch keeps the original gripper.
+
 ### Autonomous search trial
 
 ```bash

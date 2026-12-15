@@ -1,0 +1,5 @@
+[check_forks-8] [INFO] [1797326523.978690390] [check_forks]: Confirmed Open jaws. Lift -0.0 mm.
+[check_forks-8] [INFO] [1797326523.992816273] [check_forks]: Retract forks
+[check_forks-8] [INFO] [1797326531.606876106] [check_forks]: Confirmed Retract forks. Lift -0.0 mm.
+[check_forks-8] [INFO] [1797326531.607179603] [check_forks]: FORK CHECK PASSED. Empty mechanism only.
+[INFO] [check_forks-8]: process has finished cleanly [pid 43754]

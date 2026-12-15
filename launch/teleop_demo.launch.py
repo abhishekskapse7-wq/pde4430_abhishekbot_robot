@@ -1,4 +1,4 @@
-"""Spawn the trial robot and start all four ros2_control controllers."""
+"""Spawn the trial robot and start the selected ros2_control controllers."""
 
 from pathlib import Path
 
@@ -17,14 +17,31 @@ from launch_ros.parameter_descriptions import ParameterValue
 import xacro
 
 
-def generate_launch_description():
+def make_arena(fork_test=False):
     """Give Gazebo and the state publisher exactly the same expanded URDF."""
     repo = Path(__file__).resolve().parent.parent
     arena = Path(get_package_share_directory('assessment_bay'))
     config = str(repo / 'config/controllers.yaml')
+    extra = []
+    if fork_test:
+        import tempfile
+        import yaml
+        params = yaml.safe_load(Path(config).read_text())
+        params['controller_manager']['ros__parameters']['fork_controller'] = {
+            'type': 'joint_trajectory_controller/JointTrajectoryController'}
+        params['fork_controller'] = {'ros__parameters': {
+            'use_sim_time': True,
+            'joints': [f'{side}_rail_{i}_joint'
+                       for side in ('left', 'right') for i in range(1, 4)],
+            'command_interfaces': ['position'],
+            'state_interfaces': ['position', 'velocity']}}
+        with tempfile.NamedTemporaryFile(mode='w', suffix='.yaml', delete=False) as tmp:
+            yaml.safe_dump(params, tmp)
+            config = tmp.name
+        extra = ['fork_controller']
     model = xacro.process_file(
         str(repo / 'urdf/pde4430_mobile_robot.urdf.xacro'),
-        mappings={'controllers': config},
+        mappings={'controllers': config, 'forks': str(fork_test).lower()},
     ).toxml()
     clock = {'use_sim_time': True}
     spawn = Node(
@@ -36,7 +53,7 @@ def generate_launch_description():
     controllers = Node(
         package='controller_manager', executable='spawner', output='screen',
         arguments=['joint_state_broadcaster', 'diff_drive_controller',
-                   'jaw_controller', 'lift_controller', '--activate-as-group',
+                   'jaw_controller', 'lift_controller', *extra, '--activate-as-group',
                    '--param-file', config, '--controller-manager-timeout', '180',
                    '--service-call-timeout', '60', '--switch-timeout', '60'],
     )
@@ -58,6 +75,8 @@ def generate_launch_description():
         return [
             Node(package='abhishekbot_teleop', executable='gripper_targets',
                  parameters=[clock], output='screen'),
+            Node(package='abhishekbot_teleop', executable='check_forks',
+                 parameters=[clock], output='screen') if fork_test else
             Node(package='abhishekbot_teleop', executable='check_control',
                  condition=IfCondition(LaunchConfiguration('check', default='false')),
                  parameters=[clock], output='screen'),
@@ -86,3 +105,8 @@ def generate_launch_description():
         RegisterEventHandler(OnProcessExit(target_action=spawn, on_exit=after_spawn)),
         spawn,
     ])
+
+
+def generate_launch_description():
+    """Keep the normal arena and both delivery modes on the original hardware."""
+    return make_arena()

@@ -1,5 +1,6 @@
 <?xml version='1.0' encoding='utf-8'?>
 <robot name="pde4430_mobile_robot" xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <xacro:arg name="forks" default="false"/>
   <xacro:arg name="controllers" default="config/controllers.yaml"/>
   <!-- SI units. Arena dimensions checked against reference commit 6a8a04ce0ef327b3d2464939894e5433eb122c88. -->
   <!-- Masses and moments of inertia are engineering estimates. -->
@@ -828,6 +829,52 @@
     <maxVel>0.1</maxVel>
     <selfCollide>false</selfCollide>
   </gazebo>
+  <!-- Empty bench trial only. The rails run beside each other under each jaw.
+       Each 151 mm stage retains 37 mm of overlap at full extension. -->
+  <xacro:macro name="fork_box" params="id xyz size">
+    <visual name="${id}_visual">
+      <origin xyz="${xyz}"/><geometry><box size="${size}"/></geometry>
+      <material name="orange"/>
+    </visual>
+    <collision name="${id}_collision">
+      <origin xyz="${xyz}"/><geometry><box size="${size}"/></geometry>
+    </collision>
+  </xacro:macro>
+  <xacro:macro name="fork_stage" params="side sign stage parent">
+    <xacro:property name="part" value="${side}_rail_${stage}"/>
+    <joint name="${part}_joint" type="prismatic">
+      <parent link="${parent}"/><child link="${part}"/>
+      <origin xyz="${0.091 if stage == 1 else 0} ${0 if stage == 1 else sign*0.014} ${-0.083 if stage == 1 else 0}"/>
+      <axis xyz="1 0 0"/>
+      <limit lower="0" upper="0.115" velocity="0.12" effort="18"/>
+      <dynamics damping="1.0"/>
+    </joint>
+    <link name="${part}">
+      <!-- Estimated light slide mass and positive principal moments in SI units. -->
+      <inertial>
+        <origin xyz="0 ${-sign*0.007 if stage == 3 else 0} 0"/>
+        <mass value="${0.060 if stage == 3 else 0.045}"/>
+        <inertia ixx="${0.000012 if stage == 3 else 0.000002}" iyy="0.000108" izz="0.000110" ixy="0" ixz="0" iyz="0"/>
+      </inertial>
+      <xacro:fork_box id="${part}" xyz="0 0 ${0.003 if stage == 3 else 0.0055}" size="0.151 0.014 ${0.008 if stage == 3 else 0.003}"/>
+      <xacro:if value="${stage == 3}">
+        <!-- Inner top edges at x = 0.470 and 0.570 m and z = 0.011 m. -->
+        <xacro:fork_box id="${part}_rear" xyz="-0.047 ${-sign*0.021} 0" size="0.012 0.032 0.008"/>
+        <xacro:fork_box id="${part}_front" xyz="0.065 ${-sign*0.021} 0" size="0.012 0.032 0.008"/>
+      </xacro:if>
+    </link>
+    <gazebo reference="${part}"><mu1>1.0</mu1><mu2>1.0</mu2></gazebo>
+  </xacro:macro>
+  <xacro:macro name="fork_side" params="side sign">
+    <xacro:fork_stage side="${side}" sign="${sign}" stage="1" parent="${side}_finger_link"/>
+    <xacro:fork_stage side="${side}" sign="${sign}" stage="2" parent="${side}_rail_1"/>
+    <xacro:fork_stage side="${side}" sign="${sign}" stage="3" parent="${side}_rail_2"/>
+  </xacro:macro>
+  <xacro:if value="$(arg forks)">
+    <xacro:fork_side side="left" sign="1"/>
+    <xacro:fork_side side="right" sign="-1"/>
+  </xacro:if>
+
   <joint name="left_finger_joint" type="prismatic">
     <parent link="gripper_carriage_link" />
     <child link="left_finger_link" />
@@ -837,6 +884,10 @@
     <dynamics damping="0.8" friction="0.05" />
   </joint>
   <link name="left_finger_link">
+    <xacro:if value="$(arg forks)">
+      <xacro:fork_box id="left_guide" xyz="0.027 0 -0.056" size="0.018 0.014 0.028"/>
+      <xacro:fork_box id="left_track" xyz="0.092 0 -0.073" size="0.148 0.014 0.006"/>
+    </xacro:if>
     <inertial>
       <origin xyz="0.0774914109245 -0.000289905423663 0.0359034935341" rpy="0 0 0" />
       <mass value="0.373032" />
@@ -908,6 +959,10 @@
     <dynamics damping="0.8" friction="0.05" />
   </joint>
   <link name="right_finger_link">
+    <xacro:if value="$(arg forks)">
+      <xacro:fork_box id="right_guide" xyz="0.027 0 -0.056" size="0.018 0.014 0.028"/>
+      <xacro:fork_box id="right_track" xyz="0.092 0 -0.073" size="0.148 0.014 0.006"/>
+    </xacro:if>
     <inertial>
       <origin xyz="0.0774914109245 0.000289905423663 0.0359034935341" rpy="0 0 0" />
       <mass value="0.373032" />
@@ -1136,7 +1191,7 @@
     <preserveFixedJoint>true</preserveFixedJoint>
   </gazebo>
 
-  <!-- Only the drive wheels, jaws and lift receive commands. -->
+  <!-- The six slide commands exist only during the fork trial. -->
   <xacro:macro name="controlled_joint" params="name interface limit">
     <joint name="${name}">
       <command_interface name="${interface}">
@@ -1166,6 +1221,32 @@
     <xacro:passive_joint name="front_caster_wheel_joint"/>
     <xacro:passive_joint name="rear_caster_swivel_joint"/>
     <xacro:passive_joint name="rear_caster_wheel_joint"/>
+    <xacro:if value="$(arg forks)">
+      <joint name="left_rail_1_joint">
+        <command_interface name="position"><param name="min">0</param><param name="max">0.115</param></command_interface>
+        <state_interface name="position"/><state_interface name="velocity"/>
+      </joint>
+      <joint name="left_rail_2_joint">
+        <command_interface name="position"><param name="min">0</param><param name="max">0.115</param></command_interface>
+        <state_interface name="position"/><state_interface name="velocity"/>
+      </joint>
+      <joint name="left_rail_3_joint">
+        <command_interface name="position"><param name="min">0</param><param name="max">0.115</param></command_interface>
+        <state_interface name="position"/><state_interface name="velocity"/>
+      </joint>
+      <joint name="right_rail_1_joint">
+        <command_interface name="position"><param name="min">0</param><param name="max">0.115</param></command_interface>
+        <state_interface name="position"/><state_interface name="velocity"/>
+      </joint>
+      <joint name="right_rail_2_joint">
+        <command_interface name="position"><param name="min">0</param><param name="max">0.115</param></command_interface>
+        <state_interface name="position"/><state_interface name="velocity"/>
+      </joint>
+      <joint name="right_rail_3_joint">
+        <command_interface name="position"><param name="min">0</param><param name="max">0.115</param></command_interface>
+        <state_interface name="position"/><state_interface name="velocity"/>
+      </joint>
+    </xacro:if>
   </ros2_control>
   <gazebo>
     <plugin filename="libgz_ros2_control-system.so" name="gz_ros2_control::GazeboSimROS2ControlPlugin">

@@ -25,6 +25,7 @@ setup(
     entry_points={
         'console_scripts': [
             'teleop_with_flaps = abhishekbot_teleop.teleop_with_flaps:main',
+            'check_forks = abhishekbot_teleop.check_forks:main',
             'check_control = abhishekbot_teleop.check_control:main',
             'gripper_targets = abhishekbot_teleop.gripper_targets:main',
             'drive_watchdog = abhishekbot_teleop.drive_watchdog:main',
