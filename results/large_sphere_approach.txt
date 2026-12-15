@@ -1,0 +1,1 @@
+[search_sphere-27] [INFO] [1797193207.478161113] [sphere_search]: APPROACH VERIFIED. Range 1.07 m, bearing -3.9 deg, map shift 0.01 m, lower scan agreement 5/5. Stopped. Gripper unchanged.

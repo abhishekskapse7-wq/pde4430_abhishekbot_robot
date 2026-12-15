@@ -5,7 +5,7 @@ from math import atan2, cos, degrees, hypot, radians, sin
 import numpy as np
 
 
-STANDOFF = 0.95  # 0.30 m sphere radius + 0.25 m robot front + 0.40 m gap
+STANDOFF = 0.95  # 0.30 m sphere radius + 0.245 m robot front + 0.405 m nominal gap
 MIN_RANGE = 0.75
 MAX_RANGE = 1.15
 

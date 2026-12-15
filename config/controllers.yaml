@@ -41,7 +41,7 @@ diff_drive_controller:
     angular.z.max_acceleration: 1.5
     angular.z.max_deceleration: -1.5
 
-# Effort feedback lets the jaws stop short of their targets on contact.
+# Effort commands allow the jaws to yield on contact. Grip checks use joint positions.
 jaw_controller:
   ros__parameters:
     use_sim_time: true

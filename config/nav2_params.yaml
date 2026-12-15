@@ -1,6 +1,6 @@
 # AbhishekBot navigation on ROS 2 Jazzy.
 # Adapted from the PDE4430 PushBot settings and the Nav2 bringup example.
-# The drive bridge accepts TwistStamped. The map origin is the start pad.
+# The watchdog forwards TwistStamped to diff_drive_controller. AMCL starts at the pad.
 # For deliveries, pick_place.launch.py adjusts the footprint, scan topics,
 # progress checks and goal tolerances. The pickup node sets the cruise speed.
 

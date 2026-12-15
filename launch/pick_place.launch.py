@@ -37,6 +37,7 @@ def pickup_params(repo):
 
 
 def generate_launch_description():
+    """Start localisation and the delivery mission in stages."""
     folder = Path(__file__).resolve().parent
     repo = folder.parent
     nav2 = Path(get_package_share_directory('nav2_bringup'))
@@ -44,6 +45,7 @@ def generate_launch_description():
     lines = {}
 
     def start(event):
+        """Wait for the course spawner to report success before starting localisation."""
         nonlocal started
         if started or not any(arg.endswith('spawn_objects.py') for arg in event.cmd):
             return
@@ -66,6 +68,7 @@ def generate_launch_description():
         )
 
         def start_navigation(result, context):
+            """Launch navigation and pickup only after the map transform advances."""
             if context.is_shutdown:
                 return []
             if result.returncode:

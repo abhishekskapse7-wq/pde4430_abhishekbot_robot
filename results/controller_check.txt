@@ -1,0 +1,1 @@
+[check_control-8] [INFO] [1797275252.919566143] [check_control]: CONTROL CHECK PASSED. Empty jaws, lift, wheels and stop. Forward odometry: 0.086 m. Verify motion in Gazebo.

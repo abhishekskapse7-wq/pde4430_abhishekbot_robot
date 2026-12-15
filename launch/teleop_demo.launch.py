@@ -42,6 +42,7 @@ def generate_launch_description():
     )
 
     def after_spawn(event, context):
+        """Start the controller group after robot creation succeeds."""
         if context.is_shutdown:
             return []
         if event.returncode:
@@ -49,6 +50,7 @@ def generate_launch_description():
         return [controllers]
 
     def after_controllers(event, context):
+        """Enable gripper commands and the optional test after controller activation."""
         if context.is_shutdown:
             return []
         if event.returncode:

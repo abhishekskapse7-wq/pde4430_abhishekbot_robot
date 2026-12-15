@@ -11,11 +11,13 @@ from launch_ros.parameter_descriptions import ParameterValue
 
 
 def generate_launch_description():
+    """Launch the arena for a large sphere search with an optional approach."""
     folder = Path(__file__).resolve().parent
     lines = {}
     started = False
 
     def start_search(event):
+        """Start Nav2 and the search once the course spawner confirms success."""
         # The course spawner exits with status zero even after a failed spawn.
         # Check its success message, without reading any model coordinates.
         nonlocal started

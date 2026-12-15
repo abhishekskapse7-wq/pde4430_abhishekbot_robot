@@ -1,18 +1,21 @@
 # AbhishekBot | PDE4430 Mobile Robotics
 
-I built a differential-drive robot to find objects in the assessment arena, pick them up with two sliding jaws and carry them into the loading bay. The wheels, jaws and lift are driven through ros2_control. **The course checker confirmed 2 of 3 objects inside the bay** in the fixed layout.
+I built a differential-drive robot with sliding jaws and a lift. It uses two LiDAR scans to identify objects and a saved map to find the loading bay. My delivery sequence handles the small red sphere first and the green cylinder second.
 
-| Object | Result | Evidence |
-| --- | --- | --- |
-| Small red sphere | Picked up and delivered first | [Bay checker output](results/bay_status_ros2_control.txt) |
-| Green cylinder | Picked up and delivered second | [Bay checker output](results/bay_status_ros2_control.txt) |
-| Large blue sphere | Found and approached in a separate trial | [Search log](results/large_sphere_search.txt) |
+**The course checker counted 2/3 objects in both runs.** I used the same pickup sequence for each layout. The [mission](abhishekbot_perception/abhishekbot_perception/pick_place.py) finds the objects from live scans.
 
-The jaws open to 0.26 m. Both smaller objects are 0.20 m across. The blue sphere is 0.60 m across, so I stopped the robot in front of it and verified the detection. Picking it up would require a different gripper.
+| Layout and checker output | Red sphere | Green cylinder | Blue sphere |
+| --- | --- | --- | --- |
+| [Fixed](results/bay_status_ros2_control.txt) | In | In | Out |
+| [Random, seed 42](results/random_seed_42.txt) | In | In | Out |
+
+The checker records the final positions. I took the layout and seed from the launch arguments. One random layout is too little evidence to estimate a success rate.
+
+My [robot model](urdf/pde4430_mobile_robot.urdf.xacro) measures **0.485 × 0.386 m** in plan view at its initial joint positions. This fits the 0.5 × 0.5 m spawn limit. The open jaws have a 0.26 m gap. Both smaller objects are 0.20 m across. I detected and approached the 0.60 m blue sphere in separate trials. I have not delivered it. Gripping it across its diameter would require a different mechanism.
 
 ## Run the two deliveries
 
-I used Ubuntu in VirtualBox with ROS 2 Jazzy and Gazebo Harmonic. The commands below assume ROS, colcon, Git and rosdep are installed and rosdep is initialised. The [arena launch](launch/teleop_demo.launch.py) resolves files relative to its own checkout.
+I used Ubuntu in VirtualBox with ROS 2 Jazzy and Gazebo Harmonic. These commands assume ROS, colcon, Git and an initialised rosdep installation. The launch files resolve the map, configuration and model relative to the source checkout. The assessment world supplies the arena, object spawner and checker. I used PushBot for the mapping launch and RViz view.
 
 For a **new workspace**, clone the robot and both course repositories once. Skip the clone commands for repositories you already have.
 
@@ -43,27 +46,25 @@ source ~/pde4430_ws/install/setup.bash
 cd ~/pde4430_ws/src/pde4430_abhishekbot_robot
 ```
 
-### Check the controllers first
+### Optional controller check
 
-With Gazebo closed, run this once on the empty start pad.
+With Gazebo closed, run this test on an empty start pad.
 
 ```bash
 ros2 launch "$PWD/launch/teleop_demo.launch.py" check:=true
 ```
 
-I use `gz_ros2_control` for the simulated joints. The [controllers](config/controllers.yaml) start together. The joint state broadcaster publishes `/joint_states`. The drive watchdog passes fresh TwistStamped commands to the differential drive controller, which uses wheel feedback for `/odom` and the transform from odom to base_footprint. Only the clock and LiDAR scans need Gazebo bridges.
+The test commands 40 mm of inward travel per jaw and a 15 mm lift, then lowers and opens the gripper. It requests a stop after at least 75 mm of forward odometry. I recorded [86 mm in the empty test](results/controller_check.txt). Look for `CONTROL CHECK PASSED` and stop the test with Ctrl+C before starting a fresh simulation.
 
-The gripper_targets node converts my two Float64 commands into JointTrajectory messages for the jaw and lift controllers. Both use effort control so an object can resist closure. The lift trajectory compensates for the empty gripper's weight. The controllers only act on robot joints.
+### Start the mission
 
-The empty check closes the jaws partway, lifts 15 mm, lowers, opens and drives roughly 8 cm before stopping. Watch the motion in Gazebo and look for `CONTROL CHECK PASSED`. This checks feedback without a payload. Close that run with Ctrl+C before starting a fresh delivery test.
-
-**Start the full trial with one command.** Close any earlier simulation and keyboard controller first. This launch starts Gazebo, spawns the robot and three objects, starts the bridges and Nav2, and runs the pickup sequence.
+Close earlier simulations and keyboard control, then run one command.
 
 ```bash
 ros2 launch "$PWD/launch/pick_place.launch.py" deliver:=true sequence:=true
 ```
 
-Watch for `BAY DETECTED`, then `FOUND small_sphere`, `LIFT CHECK` and `DELIVERY`. After releasing the sphere the robot backs out, checks the placement with LiDAR and searches for the cylinder. A successful navigation goal only confirms arrival. I check the object positions separately after release.
+Watch for `BAY DETECTED`, `FOUND small_sphere`, `GRIP CHECK`, `LIFT CHECK` and `DELIVERY`. After each release the robot backs out and looks for the object again. `Both release positions observed` means the robot recognised both placements with LiDAR. The checker below scores the final state independently.
 
 ### Check the score
 
@@ -79,7 +80,7 @@ Once the checker says it is running, use a third terminal.
 timeout 30s ros2 topic echo /assessment/bay_status std_msgs/msg/String --once
 ```
 
-My [recorded result](results/bay_status_ros2_control.txt) was `2/3 in bay | large_sphere: out, small_sphere: IN, cylinder: IN`. The entire footprint of each object must clear the inner edge of the yellow strip. If the command times out, check that the simulation is playing and that `ros2 topic info /assessment/bay_status` shows a publisher.
+The checker counts an object when its entire footprint clears the inner edge of the yellow strip and lies between the walls. If the command times out, check that Gazebo is playing and that `ros2 topic info /assessment/bay_status` shows a publisher.
 
 ## How the robot makes decisions
 
@@ -91,7 +92,7 @@ My [recorded result](results/bay_status_ros2_control.txt) was `2/3 in bay | larg
 
 ## Software architecture
 
-Every robot joint runs through ros2_control. Gazebo provides only the simulated joints, the two LiDARs and the clock. My nodes make decisions from the scans, the saved map, odometry and joint feedback. No node reads object positions from the simulator.
+I use `gz_ros2_control` to drive the two wheels, both jaws and the lift. The caster joints are passive. The robot has no subscription to simulator object poses or checker results. The only Gazebo data the sensor bridge passes to ROS are the clock and the two scans.
 
 ```mermaid
 flowchart TB
@@ -104,8 +105,11 @@ flowchart TB
   lower -- /object_scan --> bridge
   bridge -- /scan and /object_scan --> payload[payload_scan]
   bridge -- /scan and /object_scan --> mission[pick_place]
-  payload -- /carry/scan and /carry/object_scan --> nav2[Nav2 with AMCL]
-  mapsrv[map_server] -- /map --> nav2
+  payload -- /carry/scan and /carry/object_scan --> nav2[Nav2]
+  payload -- /carry/scan --> amcl[AMCL]
+  mapsrv[map_server] -- /map --> amcl
+  amcl -- map to odom TF --> nav2
+  mapsrv -- /map --> nav2
   mapsrv -- /map --> mission
   mission -- NavigateToPose and BackUp actions --> nav2
   nav2 -- /cmd_vel --> watchdog[drive_watchdog]
@@ -122,84 +126,62 @@ flowchart TB
   jsb -- /joint_states --> payload
   jsb -- /joint_states --> rsp[robot_state_publisher]
   ddc -- /odom and odom to base_footprint TF --> nav2
+  ddc -- /odom --> mission
+  nav2 -- /global_costmap/costmap --> mission
 ```
 
-### Nodes I wrote
+### Executables I wrote
 
-| Node | Package | Subscribes | Publishes or calls | Purpose |
-| --- | --- | --- | --- | --- |
-| `pick_place` | abhishekbot_perception | `/scan`, `/object_scan` (LaserScan), `/odom` (Odometry), `/map`, `/global_costmap/costmap` (OccupancyGrid), `/joint_states` (JointState), TF | `/cmd_vel` (TwistStamped), `/gripper/position_cmd`, `/gripper/lift_cmd` (Float64), Nav2 `navigate_to_pose` and `backup` actions, `/bt_navigator/get_state` service, `/controller_server` parameters | Mission: find the bay, search, dock, grasp, carry, release and confirm placement |
-| `payload_scan` | abhishekbot_perception | `/scan`, `/object_scan`, `/joint_states` | `/carry/scan`, `/carry/object_scan` (LaserScan) | Hides a confirmed load from the navigation scans so Nav2 does not treat it as an obstacle |
-| `wait_for_map` | abhishekbot_perception | TF `map` to `base_footprint` | Exit code only | Starts Nav2 navigation only after AMCL publishes a live pose |
-| `bay_detector` | abhishekbot_perception | `/map` (OccupancyGrid) | `/loading_bay/entrance` (PoseStamped) | Shows the detected bay entrance in RViz |
-| `large_sphere_detector` | abhishekbot_perception | `/scan`, `/object_scan` | `/large_sphere/candidate` (PointStamped) | Stationary large sphere detection |
-| `sphere_search` | abhishekbot_perception | Same inputs as `pick_place` | `/large_sphere/map_candidate` (PointStamped), Nav2 goals | Searches the arena for the large sphere and can approach it |
-| `drive_watchdog` | abhishekbot_teleop | `/cmd_vel` (TwistStamped) | `/drive/guarded_cmd_vel` (TwistStamped) | Forwards only fresh, finite commands and sends zero when they stop |
-| `gripper_targets` | abhishekbot_teleop | `/gripper/position_cmd`, `/gripper/lift_cmd` (Float64) | `/jaw_controller/joint_trajectory`, `/lift_controller/joint_trajectory` (JointTrajectory) | Turns a target in metres into a timed trajectory with lift weight compensation |
-| `teleop_with_flaps` | abhishekbot_teleop | Keyboard | `/cmd_vel`, `/gripper/position_cmd` | Manual driving and jaw control |
-| `check_control` | abhishekbot_teleop | `/joint_states`, `/odom`, `/scan`, `/object_scan` | `/cmd_vel`, gripper topics | Optional start-up test of the jaws, lift and wheels (`check:=true`) |
-| `two_goals` | abhishekbot_navigation | Nav2 feedback | Nav2 goals | Waypoint navigation exercise with Nav2 Simple Commander |
+`pick_place` and `search_sphere` reuse the same Nav2 Simple Commander class. Both log under `sphere_search`. Run them separately. The first six executables below belong to `abhishekbot_perception`, the next four to `abhishekbot_teleop`, and `two_goals` to `abhishekbot_navigation`.
 
-All topics use standard ROS 2 message types. I did not need custom messages.
-
-### Nodes I configured
-
-| Node | Role in this project |
-| --- | --- |
-| `controller_manager` with `gz_ros2_control` | Loads [config/controllers.yaml](config/controllers.yaml) and runs four controllers at 200 Hz |
-| `diff_drive_controller` | Reads `/drive/guarded_cmd_vel`, drives both wheels and publishes `/odom` and the `odom` to `base_footprint` transform from wheel feedback |
-| `jaw_controller`, `lift_controller` | Joint trajectory controllers with effort output, so an object can resist the jaws and the grip check measures real contact |
-| `joint_state_broadcaster` | Publishes `/joint_states` for the wheels, jaws and lift |
-| `robot_state_publisher` | Publishes the link transforms from the expanded Xacro model |
-| `sensor_bridge` (ros_gz_bridge) | Brings `/clock`, `/scan` and `/object_scan` from Gazebo into ROS |
-| Nav2: `map_server`, `amcl`, `planner_server`, `controller_server`, `velocity_smoother`, `collision_monitor`, `behavior_server`, `bt_navigator` | Localisation, planning, path following, collision checks and the BackUp behaviour. Settings are in [config/nav2_params.yaml](config/nav2_params.yaml) |
-
-### Start-up order
-
-[pick_place.launch.py](launch/pick_place.launch.py) starts the system in stages so no node acts on missing data.
-
-1. Gazebo loads the arena, then the robot is spawned from the Xacro model.
-2. The spawner activates all four controllers together. `gripper_targets` starts only after they are active.
-3. Once the three objects are spawned, `payload_scan`, `map_server` and AMCL start.
-4. `wait_for_map` waits for a live `map` to `base_footprint` transform.
-5. Nav2 navigation and `pick_place` start. `pick_place` waits for fresh scans, odometry, the costmap and joint feedback before it moves.
-
-### Safety checks
-
-- `drive_watchdog` sends zero velocity when commands are older than 0.35 s of simulated time or stop for 3 s of wall time. `diff_drive_controller` has its own 0.35 s timeout.
-- `pick_place` stops if any scan, odometry, costmap or TF input goes stale, or if the simulation clock resets.
-- The jaws must report contact on both sides before the lift rises. During the carry the grip is rechecked continuously, and a slip stops the robot.
-- During delivery, the costmaps use a larger footprint that includes the held object. Nav2's collision monitor stays on.
-- Every failure leaves the base stopped. If an object is held, it stays held rather than being dropped in an unknown place.
-
-To see the live graph, run `ros2 run rqt_graph rqt_graph` while a delivery is running.
-
-## Why I chose these tools
-
-| Tool | What it gives me | Why it fits |
+| Executable | Main inputs | Outputs and purpose |
 | --- | --- | --- |
-| ros2_control (`gz_ros2_control`, `diff_drive_controller`, `joint_trajectory_controller`, `joint_state_broadcaster`) | Standard controllers for the wheels, jaws and lift, odometry from wheel feedback, and joint states | The same controllers would run on a real robot by changing only the hardware plugin. Effort control on the jaws lets the grip check detect real contact. |
-| Xacro | One robot description expanded at launch | Gazebo and `robot_state_publisher` receive exactly the same model, and the controller file path is passed in rather than hard-coded. |
-| Two 2D LiDARs instead of a camera | Direct range measurements at 4 cm and 26 cm | The three objects differ in shape and size. The small sphere appears only in the low scan, the cylinder appears in both, and the large sphere has a different radius at each height. LiDAR needs no lighting, colour or depth estimation, and the same scans feed AMCL and the costmaps. |
-| SLAM Toolbox | A 5 cm occupancy grid of the empty arena | I mapped the arena once by teleop before the objects were spawned, so movable objects never become permanent obstacles. |
-| AMCL | Map-frame localisation from the upper LiDAR and wheel odometry | It corrects wheel drift, which matters when placing objects in a 1 m wide bay. |
-| Nav2 (NavFn, Regulated Pure Pursuit, collision monitor, BackUp) | Planning around the posts, path following, collision checks and safe reversing | Regulated Pure Pursuit slows on tight turns and near the goal, checks for collisions ahead and tracks the path closely, which suits a differential-drive robot carrying a load. BackUp lets the robot leave the bay with collision checks. |
-| Nav2 Simple Commander | A Python API for goals, feedback and cancelling | My mission code sends goals and checks their results without writing action clients by hand. |
-| ros_gz_bridge | Clock and LiDAR scans in ROS | Only sensor data crosses the bridge. All joint control goes through ros2_control. |
-| Course `bay_checker` | Pass or fail for each object | Used only to score a finished run. No robot node reads it. |
+| `pick_place` | Both scans, `/odom`, `/amcl_pose`, TF, `/map`, `/global_costmap/costmap`, `/joint_states` | Calls NavigateToPose and BackUp, sets cruise speed, publishes `/cmd_vel` for final alignment and sends jaw and lift targets |
+| `payload_scan` | Both raw scans and joint states | Filters nearby returns from the estimated load on `/carry/scan` and `/carry/object_scan` |
+| `wait_for_map` | TF from `map` to `base_footprint` | Exits successfully once the transform is fresh and advancing |
+| `detect_bay` | `/map` | Publishes `/loading_bay/entrance` (PoseStamped) for the RViz test. Delivery calls the same wall detection function directly |
+| `large_sphere` | Both scans | Publishes `/large_sphere/candidate` (PointStamped) relative to the robot while stationary |
+| `search_sphere` | Both scans, `/odom`, `/amcl_pose`, TF and global costmap | Sends Nav2 goals and publishes `/large_sphere/map_candidate` (PointStamped) in the map frame |
+| `drive_watchdog` | `/cmd_vel` (TwistStamped) | Forwards fresh commands to `/drive/guarded_cmd_vel` and stops the base on timeout |
+| `gripper_targets` | `/gripper/position_cmd`, `/gripper/lift_cmd` (Float64, metres) | Sends JointTrajectory messages to `/jaw_controller/joint_trajectory` and `/lift_controller/joint_trajectory` |
+| `teleop_with_flaps` | Keyboard | Publishes velocity and jaw commands for manual tests |
+| `check_control` | Scans, odometry and joint states | Tests motion and feedback on the empty start pad |
+| `two_goals` | AMCL pose and Nav2 feedback | Sends two test goals in sequence |
+
+The scans use LaserScan, the map and costmap use OccupancyGrid, wheel odometry uses Odometry and joint feedback uses JointState. The navigation clients check `/bt_navigator/get_state` before starting the search or delivery.
+
+### Controllers and navigation
+
+- **[ros2_control](config/controllers.yaml)** sets the controller manager update rate to 200 Hz. The joint state broadcaster is configured for 50 Hz. The differential drive controller uses wheel feedback and is set to publish odometry and the `odom` to `base_footprint` transform at 30 Hz. `robot_state_publisher` uses the same Xacro model as Gazebo to publish the robot link transforms.
+- **Jaw and lift trajectory controllers** command effort. This lets the jaws stop short if an object resists closure. I infer a grip from both finger positions and check the lift height while carrying. The robot has no contact force sensor. A jam could produce similar readings, so I check placement again after release.
+- **[Nav2](config/nav2_params.yaml)** uses NavFn to plan around obstacles and Regulated Pure Pursuit to slow on bends and near the goal. I use Simple Commander to send goals, monitor progress and cancel failed actions. The velocity smoother and collision monitor process Nav2 commands. BackUp reverses the robot out of the bay.
+- **SLAM Toolbox and AMCL** let me reuse a map of the empty arena. The map server publishes the saved grid. AMCL uses the upper scan and odometry transforms to correct drift. Both scans feed the costmaps. During delivery I filter the estimated load from these scans while retaining the raw readings for detection.
+
+### Start-up and failure handling
+
+The [delivery launch](launch/pick_place.launch.py) starts the [arena](launch/assessment_demo.launch.py). Controller activation starts after the robot spawns. In parallel the arena waits for the first scan and checks whether the Gazebo view is ready before adding objects. The course spawner's `All three objects spawned.` message starts the scan filter and localisation. A change to that message would require updating the launch files.
+
+Once `wait_for_map` reports a live transform, Nav2 navigation and the mission start. The robot waits for active navigation, scans, odometry, the costmap and gripper feedback before moving.
+
+- The watchdog rejects commands older than 0.35 s of simulation time. It also checks for 3 s of silence on the wall clock. The drive controller also has a 0.35 s timeout.
+- During delivery, both costmaps include extra space in front for the load. The collision monitor uses the filtered upper scan. Final alignment sends commands directly to the watchdog and checks both raw scans for unexpected obstacles near the jaws. Manual control also goes directly to the watchdog. I keep teleop off during autonomous tests.
+- The mission checks for stale inputs, timeouts and loss of grip. On a handled failure it requests a stop and cancels any outstanding navigation action. I inspect the payload before restarting.
+
+To inspect the live graph while the robot is running, use `ros2 run rqt_graph rqt_graph` if installed.
 
 ## What changed during testing
 
-The robot once stopped just after picking up the red sphere. At a 22 mm lift the slider housings reached 264 mm, across the 260 mm LiDAR plane. Lowering the lift to **15 mm** let the robot continue. That observation is consistent with the gripper obstructing the scan. I kept collision monitoring enabled. The [payload filter](abhishekbot_perception/abhishekbot_perception/payload_scan.py) excludes returns close to a confirmed load from the navigation scans while retaining the raw scans for detection.
+The robot once stopped after lifting the red sphere. In the model, the slider housings reach 242 mm above the floor before lifting. At the earlier 22 mm setting they would reach 264 mm, crossing the 260 mm LiDAR plane. I reduced the lift target to **15 mm**, leaving 3 mm of nominal clearance. The robot then completed the delivery. This supports my suspicion that the gripper affected the scan. I kept collision monitoring enabled.
 
-| Motion | Commanded limit |
+| Motion | Command setting |
 | --- | ---: |
-| Open-floor cruise | 0.50 m/s |
-| Pickup approach limit | 0.120 m/s |
+| Search and open-floor delivery | 0.50 m/s |
+| Nav2 initial setting and near-pickup setting | 0.18 m/s |
+| Final alignment with the jaws | 0.12 m/s |
 | Bay entry | 0.22 m/s |
-| Reverse after release | 0.160 m/s |
+| Reverse after release | 0.16 m/s |
 
-These are commanded limits. I keep the final slowdown near the jaws so the grip stays precise. I have not measured a time saving or established a success rate across random layouts.
+The [mission](abhishekbot_perception/abhishekbot_perception/pick_place.py) changes Nav2's cruise setting between stages. For the final alignment, it caps its own forward command at 0.12 m/s and slows as the target gets closer. The [keyboard](abhishekbot_teleop/abhishekbot_teleop/teleop_with_flaps.py) commands 0.40 m/s forward and 0.30 m/s in reverse. Actual speed varies with the path. A low simulation rate also makes the robot appear slower in real time.
 
 ## Other experiments
 
@@ -211,7 +193,7 @@ Run one simulation launch at a time. Two Gazebo servers caused competing clock r
 ros2 launch "$PWD/launch/search_sphere.launch.py" approach:=true
 ```
 
-In the [search trial](results/large_sphere_search.txt) the robot moved once before both scans agreed on the large sphere at 2.80 m. In the approach trial, it stopped 1.07 m from the estimated centre at a bearing of -3.9 degrees, with lower LiDAR agreement in five out of five observations. The approach node left the gripper unchanged. [Detector details](abhishekbot_perception/README.md)
+In the [search trial](results/large_sphere_search.txt) the robot moved once and detected the centre at 2.80 m and −50.5°. In a [separate approach test](results/large_sphere_approach.txt) it stopped at 1.07 m and −3.9°, within the [accepted range](abhishekbot_perception/abhishekbot_perception/approach.py) of 0.75–1.15 m. The gripper stayed unchanged. Both observations had lower LiDAR agreement in five out of five samples. These earlier tests predate the ros2_control migration. [Detector details](abhishekbot_perception/README.md)
 
 ### Mapping, navigation and manual control
 
@@ -236,7 +218,18 @@ To see both LiDAR scans together while the arena runs, use `rviz2 -d "$PWD/rviz/
 ros2 launch "$PWD/launch/pick_place.launch.py" deliver:=true sequence:=true layout:=random seed:=42
 ```
 
-The seed makes this proposed test repeatable. Occlusion, a blocked approach or a tipped cylinder can prevent a reliable grasp. I would record the seed, checker result and the stage where each failed attempt stopped.
+This is the command I used for the [second checker result](results/random_seed_42.txt). Seed 42 controls the course spawner. The robot never uses it to locate the objects. A blocked view, a narrow approach or a tipped cylinder can still prevent a grasp.
+
+### Run the offline tests
+
+From the repository root after sourcing the workspace, run the perception and controller tests without starting Gazebo.
+
+```bash
+(cd abhishekbot_perception && python3 -m unittest discover -s test)
+(cd abhishekbot_teleop && python3 -m unittest discover -s test -p test_control.py)
+```
+
+These check the detection geometry, placement logic, expanded model and controller settings. A live run is still needed to check physical contact and delivery.
 
 ## Credits
 

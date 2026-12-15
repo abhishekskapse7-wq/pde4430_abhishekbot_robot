@@ -1,3 +1,5 @@
+"""Localise and navigate in an already running assessment arena."""
+
 from pathlib import Path
 
 from ament_index_python.packages import get_package_share_directory
@@ -8,6 +10,7 @@ from launch_ros.actions import SetParametersFromFile
 
 
 def generate_launch_description():
+    """Run Nav2 with simulation time, the saved map and the local parameters."""
     repo = Path(__file__).resolve().parent.parent
     nav2 = Path(get_package_share_directory('nav2_bringup'))
 

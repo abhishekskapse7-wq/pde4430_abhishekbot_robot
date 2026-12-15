@@ -21,6 +21,7 @@ def wait_for_message(topic, seconds, callback):
 
 
 def after_scan(event, context):
+    """Wait for the GUI camera only after the robot produces a scan."""
     if context.is_shutdown:
         return []
     if event.returncode:
@@ -33,6 +34,7 @@ def after_scan(event, context):
 
 
 def after_camera(event, context):
+    """Delay object spawning if the camera readiness check times out."""
     if context.is_shutdown:
         return []
     if event.returncode:
@@ -55,6 +57,7 @@ def after_camera(event, context):
 
 
 def generate_launch_description():
+    """Start the empty arena and robot before requesting the three objects."""
     demo = Path(__file__).resolve().with_name('teleop_demo.launch.py')
     return LaunchDescription([
         DeclareLaunchArgument('layout', default_value='fixed', choices=['fixed', 'random']),
