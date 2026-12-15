@@ -36,7 +36,7 @@ def pickup_params(repo):
         return f.name
 
 
-def generate_launch_description():
+def make_trial(blue=False):
     """Start localisation and the delivery mission in stages."""
     folder = Path(__file__).resolve().parent
     repo = folder.parent
@@ -58,7 +58,9 @@ def generate_launch_description():
                   'use_composition': 'False', 'autostart': 'true'}
         gate = Node(package='abhishekbot_perception', executable='wait_for_map',
                     parameters=[{'use_sim_time': True}], output='screen')
-        mission = (
+        mission = Node(
+            package='abhishekbot_perception', executable='blue_pick',
+            parameters=[{'use_sim_time': True}], output='screen') if blue else (
             Node(package='abhishekbot_perception', executable='pick_place',
                  parameters=[{'use_sim_time': True, 'object_kind': LaunchConfiguration('target'),
                               'sequence': ParameterValue(LaunchConfiguration('sequence'),
@@ -97,6 +99,14 @@ def generate_launch_description():
             TimerAction(period=3.0, actions=[gate]),
         ]
 
+    if blue:
+        from runpy import run_path
+        demo = run_path(str(folder / 'assessment_demo.launch.py'))
+        return LaunchDescription([
+            RegisterEventHandler(OnProcessIO(on_stdout=start, on_stderr=start)),
+            demo['make_assessment'](blue=True),
+        ])
+
     return LaunchDescription([
         DeclareLaunchArgument('target', default_value='small_sphere',
                               choices=['small_sphere', 'cylinder']),
@@ -116,3 +126,8 @@ def generate_launch_description():
             launch_arguments={name: LaunchConfiguration(name)
                               for name in ('layout', 'seed')}.items()),
     ])
+
+
+def generate_launch_description():
+    """Start the original red and green mission."""
+    return make_trial()

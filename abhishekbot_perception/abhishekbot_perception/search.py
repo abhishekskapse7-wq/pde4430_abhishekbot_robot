@@ -197,14 +197,14 @@ def main(args=None, mission=None):
             if self.getResult() != TaskResult.SUCCEEDED:
                 raise RuntimeError('Nav2 did not reach the viewpoint. Stopping the trial.')
 
-        def search(self):
+        def search(self, on_found=None):
             """Visit viewpoints until the large sphere is found or the limit is hit."""
             self.info('Waiting for localisation, Nav2 and both scans. Keep teleop off.')
             visited = []
             for i in range(self.limit + 1):
                 pose, match, when = self.observe()
                 visited.append(pose[:2])
-                if match is not None:
+                if match is not None and (on_found is None or match[1] >= 3):
                     centre, votes = match
                     x, y = to_map(pose, centre)
                     point = PointStamped()
@@ -216,6 +216,8 @@ def main(args=None, mission=None):
                               f'Map x={x:.2f}, y={y:.2f} m. Lower scan agreement {votes}/5. '
                               f'Range {hypot(*centre):.2f} m, bearing '
                               f'{degrees(atan2(centre[1], centre[0])):.1f} deg. Stopped.')
+                    if on_found is not None and votes >= 3:
+                        return on_found(pose, match)
                     if self.do_approach:
                         approach(self, pose, match)
                     self.info('Holding the map point for RViz. Press Ctrl+C to end the run.')

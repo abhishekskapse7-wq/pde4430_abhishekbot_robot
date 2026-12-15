@@ -17,13 +17,13 @@ from launch_ros.parameter_descriptions import ParameterValue
 import xacro
 
 
-def make_arena(fork_test=False):
+def make_arena(fork_test=False, blue=False):
     """Give Gazebo and the state publisher exactly the same expanded URDF."""
     repo = Path(__file__).resolve().parent.parent
     arena = Path(get_package_share_directory('assessment_bay'))
     config = str(repo / 'config/controllers.yaml')
     extra = []
-    if fork_test:
+    if fork_test or blue:
         import tempfile
         import yaml
         params = yaml.safe_load(Path(config).read_text())
@@ -41,7 +41,7 @@ def make_arena(fork_test=False):
         extra = ['fork_controller']
     model = xacro.process_file(
         str(repo / 'urdf/pde4430_mobile_robot.urdf.xacro'),
-        mappings={'controllers': config, 'forks': str(fork_test).lower()},
+        mappings={'controllers': config, 'forks': str(fork_test or blue).lower()},
     ).toxml()
     clock = {'use_sim_time': True}
     spawn = Node(

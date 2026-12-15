@@ -56,18 +56,25 @@ def after_camera(event, context):
     return [LogInfo(msg=status), TimerAction(period=delay, actions=[objects])]
 
 
-def generate_launch_description():
+def make_assessment(blue=False):
     """Start the empty arena and robot before requesting the three objects."""
     demo = Path(__file__).resolve().with_name('teleop_demo.launch.py')
+    if blue:
+        from runpy import run_path
+        arena = run_path(str(demo))['make_arena'](blue=True)
+    else:
+        arena = IncludeLaunchDescription(
+            PythonLaunchDescriptionSource(str(demo)),
+            launch_arguments={'spawn_objects': 'false'}.items())
     return LaunchDescription([
         DeclareLaunchArgument('layout', default_value='fixed', choices=['fixed', 'random']),
         DeclareLaunchArgument('seed', default_value='-1'),
-        GroupAction(actions=[
-            IncludeLaunchDescription(
-                PythonLaunchDescriptionSource(str(demo)),
-                launch_arguments={'spawn_objects': 'false'}.items(),
-            ),
-        ]),
+        GroupAction(actions=[arena]),
         LogInfo(msg='Waiting for the first robot scan before starting the objects.'),
         wait_for_message('/scan', '180s', after_scan),
     ])
+
+
+def generate_launch_description():
+    """Use the regular gripper unless the dedicated blue test requests forks."""
+    return make_assessment()
