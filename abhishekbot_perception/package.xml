@@ -2,7 +2,7 @@
 <package format="3">
   <name>abhishekbot_perception</name>
   <version>0.1.0</version>
-  <description>Detect objects and the loading bay, then grasp and deliver the two smaller objects.</description>
+  <description>Detect objects and the loading bay, then use the jaws or forks to deliver each load.</description>
   <maintainer email="AK3015@live.mdx.ac.uk">abhishekmdx</maintainer>
   <license>Unspecified</license>
   <buildtool_depend>ament_python</buildtool_depend>

@@ -829,7 +829,7 @@
     <maxVel>0.1</maxVel>
     <selfCollide>false</selfCollide>
   </gazebo>
-  <!-- Empty bench trial only. The rails run beside each other under each jaw.
+  <!-- Optional retractable forks. The rails run beside each other under each jaw.
        Each 151 mm stage retains 37 mm of overlap at full extension. -->
   <xacro:macro name="fork_box" params="id xyz size">
     <visual name="${id}_visual">
@@ -1191,7 +1191,7 @@
     <preserveFixedJoint>true</preserveFixedJoint>
   </gazebo>
 
-  <!-- The six slide commands exist only during the fork trial. -->
+  <!-- The six slide commands exist only when the fork hardware is enabled. -->
   <xacro:macro name="controlled_joint" params="name interface limit">
     <joint name="${name}">
       <command_interface name="${interface}">

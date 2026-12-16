@@ -89,7 +89,8 @@ def make_arena(fork_test=False, blue=False):
         DeclareLaunchArgument('spawn_objects', default_value='false'),
         IncludeLaunchDescription(
             PythonLaunchDescriptionSource(str(arena / 'launch/assessment_bay.launch.py')),
-            launch_arguments={'spawn_objects': LaunchConfiguration('spawn_objects')}.items(),
+            launch_arguments={'spawn_objects': LaunchConfiguration('spawn_objects'),
+                              'headless': LaunchConfiguration('headless', default='false')}.items(),
         ),
         Node(package='robot_state_publisher', executable='robot_state_publisher',
              parameters=[clock, {'robot_description': ParameterValue(model, value_type=str)}],

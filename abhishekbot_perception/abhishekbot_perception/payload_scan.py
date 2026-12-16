@@ -7,6 +7,7 @@ def main(args=None):
     from rclpy.node import Node
     from rclpy.qos import qos_profile_sensor_data
     from sensor_msgs.msg import JointState, LaserScan
+    from .blue_delivery import fork_loaded, sphere_returns
     from .small_objects import grip_ok, payload_mask
     from .large_sphere import MAIN_X, LOW_X
 
@@ -16,6 +17,7 @@ def main(args=None):
             """Republish /scan and /object_scan on /carry topics."""
             super().__init__('payload_scan')
             self.held = None
+            self.blue = False
             self.create_subscription(JointState, '/joint_states', self.joint,
                                      qos_profile_sensor_data)
             for topic, offset in [('/scan', MAIN_X), ('/object_scan', LOW_X)]:
@@ -27,7 +29,10 @@ def main(args=None):
         def joint(self, msg):
             """Mark the load as held while both jaws grip and the lift is raised."""
             pos = dict(zip(msg.name, msg.position))
-            if (grip_ok([pos.get(f'{side}_finger_joint', 0.) for side in ('left', 'right')])
+            self.blue = fork_loaded(pos)
+            if self.blue:
+                self.held = self.get_clock().now().nanoseconds
+            elif (grip_ok([pos.get(f'{side}_finger_joint', 0.) for side in ('left', 'right')])
                     and pos.get('gripper_lift_joint', 0.) > .010):
                 self.held = self.get_clock().now().nanoseconds
             else:
@@ -36,7 +41,8 @@ def main(args=None):
         def scan(self, msg, offset, pub):
             """Blank the returns that hit the held load, then republish the scan."""
             if self.held is not None and 0 <= self.get_clock().now().nanoseconds-self.held < 350e6:
-                for i in payload_mask(msg, offset).nonzero()[0]:
+                mask = sphere_returns if self.blue else payload_mask
+                for i in mask(msg, offset).nonzero()[0]:
                     msg.ranges[int(i)] = float('nan')
             pub.publish(msg)
 

@@ -1,7 +1,7 @@
 /lifecycle_manager_navigation:
   ros__parameters:
     # Trial value for the VirtualBox simulation. Keep heartbeat checks enabled.
-    bond_timeout: 10.0
+    bond_timeout: 30.0
 /lifecycle_manager_localization:
   ros__parameters:
     bond_timeout: 10.0

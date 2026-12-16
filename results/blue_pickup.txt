@@ -1,0 +1,9 @@
+Stationary blue pickup, before delivery was added
+[blue_pick-28] [INFO] [1797327679.900895367] [sphere_search]: APPROACH VERIFIED. Range 1.02 m, bearing -0.7 deg, map shift 0.02 m, lower scan agreement 5/5. Stopped. Gripper unchanged.
+[blue_pick-28] [INFO] [1797327794.847737101] [sphere_search]: BLUE ALIGNED. Centre x=0.523, y=0.000 m.
+[blue_pick-28] [INFO] [1797327867.383005997] [sphere_search]: BLUE LIFT. Joint 9.9 mm, estimated sphere rise 7.4 mm.
+[blue_pick-28] [INFO] [1797327867.465232978] [sphere_search]: BLUE LIFT OBSERVED. Holding still for inspection. No delivery commanded.
+
+Independent Gazebo inspection after pickup (verification only)
+Measured centre height 0.307869 m minus resting radius 0.300 m = 7.869 mm clearance.
+No delivery score was recorded in this pickup test.

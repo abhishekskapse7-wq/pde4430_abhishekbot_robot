@@ -10,6 +10,22 @@ from .approach import approach, to_map
 from .large_sphere import LOW_X, RADIUS, find_candidates, low_agrees
 
 
+class SimDeadline:
+    """Limit simulated motion separately from a paused clock or reset."""
+
+    def __init__(self, stamp, seconds, wall):
+        self.last = stamp
+        self.end = stamp + seconds*1e9
+        self.advanced = wall
+
+    def expired(self, stamp, wall):
+        if stamp < self.last or stamp >= self.end:
+            return True
+        if stamp > self.last:
+            self.last, self.advanced = stamp, wall
+        return wall-self.advanced > 45.
+
+
 def choose_view(grid, pose, visited):
     """Prefer fresh, forward views with a clear corridor on the global costmap."""
     x, y, yaw = pose
@@ -141,8 +157,8 @@ def main(args=None, mission=None):
             start = self.now()
             last = last_low = start
             count = 0
-            deadline = monotonic() + 150
-            while rclpy.ok() and monotonic() < deadline:
+            deadline = SimDeadline(start, 20., monotonic())
+            while rclpy.ok() and not deadline.expired(self.now(), monotonic()):
                 rclpy.spin_once(self, timeout_sec=0.1)
                 if not self.ready():
                     continue
@@ -187,9 +203,15 @@ def main(args=None, mission=None):
                 raise RuntimeError('Nav2 rejected the viewpoint.')
             self.moving_to_view = True
             started = self.now()
-            deadline = monotonic() + 360
+            deadline = SimDeadline(started, 45., monotonic())
+            report = monotonic()+12.
             while not self.isTaskComplete():
-                if self.now() - started > 45e9 or monotonic() > deadline:
+                if monotonic() >= report:
+                    elapsed = (self.now()-started)*1e-9
+                    self.info(f'Navigating: {elapsed:.1f} s simulated, '
+                              f'odom {self.odom.twist.twist.linear.x:.2f} m/s.')
+                    report = monotonic()+12.
+                if deadline.expired(self.now(), monotonic()):
                     raise RuntimeError('Viewpoint timed out.')
                 if not self.ready():
                     raise RuntimeError('Lost current scan, odometry, costmap or Nav2.')
@@ -204,6 +226,16 @@ def main(args=None, mission=None):
             for i in range(self.limit + 1):
                 pose, match, when = self.observe()
                 visited.append(pose[:2])
+                # Face a provisional upper arc to let the narrow lower scanner
+                # verify it. Never navigate to or grip an upper-only detection.
+                if on_found is not None and (match is None or match[1] < 3):
+                    arcs = find_candidates(self.upper)
+                    if len(arcs) == 1 and .85 < hypot(*arcs[0]) < 2.95:
+                        bearing = atan2(arcs[0][1], arcs[0][0])
+                        if abs(bearing) > .88:
+                            self.info('Turning to verify the arc with both scans.')
+                            self.move((pose[0], pose[1], pose[2]+bearing))
+                            pose, match, when = self.observe()
                 if match is not None and (on_found is None or match[1] >= 3):
                     centre, votes = match
                     x, y = to_map(pose, centre)

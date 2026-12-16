@@ -27,6 +27,8 @@ def after_scan(event, context):
     if event.returncode:
         return [LogInfo(msg='No scan received. Check Gazebo is playing and the robot exists. '
                             'Objects have not been started.')]
+    if LaunchConfiguration('headless', default='false').perform(context).lower() == 'true':
+        return after_camera(event, context)
     return [
         LogInfo(msg='Robot scan received. Waiting for the Gazebo camera.'),
         wait_for_message('/gui/camera/pose', '45s', after_camera),
@@ -41,7 +43,7 @@ def after_camera(event, context):
         status = 'Camera readiness unconfirmed. Using an extra 15 seconds before spawning.'
         delay = 15.0
     else:
-        status = 'Gazebo camera is publishing. Adding objects in 5 seconds.'
+        status = 'Arena ready. Adding objects in 5 seconds.'
         delay = 5.0
     course = Path(get_package_share_directory('assessment_bay'))
     objects = IncludeLaunchDescription(
@@ -67,6 +69,7 @@ def make_assessment(blue=False):
             PythonLaunchDescriptionSource(str(demo)),
             launch_arguments={'spawn_objects': 'false'}.items())
     return LaunchDescription([
+        DeclareLaunchArgument('headless', default_value='false', choices=['true', 'false']),
         DeclareLaunchArgument('layout', default_value='fixed', choices=['fixed', 'random']),
         DeclareLaunchArgument('seed', default_value='-1'),
         GroupAction(actions=[arena]),

@@ -1,11 +1,12 @@
-"""Stationary blue pickup trial. Stop and hold for inspection after lifting."""
+"""Pick up the large sphere with optional transport and placement."""
 
-from math import atan2, sqrt
+from math import atan2, pi, sqrt
 from time import monotonic
 
 import numpy as np
 
 from .approach import approach
+from .search import SimDeadline
 from .large_sphere import (LOW_X, LOW_Z, MAIN_X, MAIN_Z, RADIUS,
                            find_candidates, low_agrees, points, section_radius)
 
@@ -52,7 +53,7 @@ def estimate_gap(upper, lower):
     return LOW_Z + sqrt(RADIUS**2-radius**2) - RADIUS
 
 
-def mission(nav):
+def mission(nav, placed=()):
     """Use live scans to dock with stowed forks, then lift with the base stopped."""
     import rclpy
     from geometry_msgs.msg import TwistStamped
@@ -63,6 +64,10 @@ def mission(nav):
     from std_msgs.msg import Float64
     from trajectory_msgs.msg import JointTrajectory, JointTrajectoryPoint
 
+    delivery = None
+    if nav.declare_parameter('deliver_blue', False).value:
+        from .blue_delivery import Delivery
+        delivery = Delivery(nav, placed)
     drive = nav.create_publisher(TwistStamped, '/cmd_vel', 1)
     jaws = nav.create_publisher(Float64, '/gripper/position_cmd', 1)
     lift = nav.create_publisher(Float64, '/gripper/lift_cmd', 1)
@@ -95,8 +100,8 @@ def mission(nav):
     def ticks(seconds, still=True):
         """Bound motion using simulation time and a separate stalled-VM deadline."""
         start = last = nav.now()
-        deadline = monotonic()+max(60., 20*seconds)
-        while rclpy.ok() and monotonic() < deadline:
+        deadline = SimDeadline(start, seconds+1., monotonic())
+        while rclpy.ok() and not deadline.expired(nav.now(), monotonic()):
             rclpy.spin_once(nav, timeout_sec=.05)
             now = nav.now()
             if now < last:
@@ -190,14 +195,25 @@ def mission(nav):
             q = joints()
             good = (all(abs(q[k]-expected[0]) < .003 for k in RAILS)
                     and all(abs(q[k]-expected[1]) < .006 for k in FINGERS)
-                    and abs(q[LIFT]-expected[2]) < (.008 if pub is lift else .003))
+                    and abs(q[LIFT]-expected[2]) < (.008 if pub is lift and value > 0 else .003))
             stable = stable+1 if good and elapsed >= duration else 0
             if stable >= 5:
                 return q
         raise RuntimeError(f'{label} unconfirmed. Lift {q[LIFT]*1000:.1f} mm.')
 
+    def release(phase):
+        """Lower the ball before opening the supports and retracting the rails."""
+        if phase == 'lower':
+            actuate('Lower forks', lift, 0., .7, (.114, .055, 0.))
+        elif phase == 'open':
+            actuate('Open supports', jaws, 0., .8, (.114, 0., 0.))
+        elif phase == 'retract':
+            actuate('Retract rails', rails, 0., 1.6, (0., 0., 0.))
+        else:
+            raise RuntimeError('Unknown release command.')
+
     def pick(pose, match):
-        """Lift once, verify the low scan and remain stationary for inspection."""
+        """Verify the lift before permitting any requested delivery."""
         approach(nav, pose, match)
         nav.info('BLUE ALIGNMENT. Tracking both scans.')
         align()
@@ -221,13 +237,19 @@ def mission(nav):
                  f'{1000*rise:.1f} mm.')
         if not .003 < rise < .018 or after < .003:
             raise RuntimeError('Lift unconfirmed. Base stopped. Inspect the forks.')
+        if delivery is not None:
+            nav.info('BLUE LIFT OBSERVED. Starting delivery checks.')
+            return delivery.run(joints, measure, release, ticks, velocity)
         nav.info('BLUE LIFT OBSERVED. Holding still for inspection. No delivery commanded.')
         return 0
 
+    if placed and delivery is None:
+        raise RuntimeError('Missing blue delivery setting.')
     deadline = monotonic()+90
     while monotonic() < deadline:
         rclpy.spin_once(nav, timeout_sec=.1)
-        if nav.fork_state and all(p.get_subscription_count() for p in (drive, rails, jaws, lift)):
+        if (nav.fork_state and (delivery is None or delivery.grid is not None)
+                and all(p.get_subscription_count() for p in (drive, rails, jaws, lift))):
             break
     else:
         raise RuntimeError('Waiting for fork hardware timed out.')
@@ -235,6 +257,10 @@ def mission(nav):
     if any(abs(q[k]) > .006 for k in RAILS+FINGERS+[LIFT]):
         raise RuntimeError('Start with open jaws and stowed forks.')
     try:
+        if placed:
+            # Leave the bay facing open floor for a fresh two-scan search.
+            x, y, yaw = delivery.pose()
+            nav.move((x, y, yaw+pi))
         return nav.search(on_found=pick)
     finally:
         if rclpy.ok():

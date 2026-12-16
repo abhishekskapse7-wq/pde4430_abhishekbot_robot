@@ -9,9 +9,23 @@ I built a differential-drive robot with sliding jaws and a lift. It uses two LiD
 | [Fixed](results/bay_status_ros2_control.txt) | In | In | Out |
 | [Random, seed 42](results/random_seed_42.txt) | In | In | Out |
 
-The checker records the final positions. I took the layout and seed from the launch arguments. One random layout is too little evidence to estimate a success rate.
+The checker reports which objects are inside the bay. I took the layout and seed from the launch arguments. One random layout is too little evidence to estimate a success rate.
 
-My [robot model](urdf/pde4430_mobile_robot.urdf.xacro) measures **0.485 × 0.386 m** in plan view at its initial joint positions. This fits the 0.5 × 0.5 m spawn limit. The open jaws have a 0.26 m gap. Both smaller objects are 0.20 m across. I detected and approached the 0.60 m blue sphere in separate trials. I have not delivered it. Gripping it across its diameter would require a different mechanism.
+My [robot model](urdf/pde4430_mobile_robot.urdf.xacro) measures **0.485 × 0.386 m** in plan view at its initial joint positions. This fits the 0.5 × 0.5 m spawn limit. The open jaws have a 0.26 m gap. Both smaller objects are 0.20 m across. I detected and approached the 0.60 m blue sphere in separate trials. The retractable forks lifted it from below in a separate test. I still need to verify delivery.
+
+## Three-object trial on the fork branch
+
+After the build below, run this from the repository root with Gazebo closed.
+
+```bash
+ros2 launch "$PWD/launch/all_three.launch.py"
+```
+
+For a quicker test on my VM I can add `headless:=true` to skip the Gazebo window. For a repeatable random layout I can add `layout:=random seed:=42`. These arguments control the course spawner. The detector receives no object positions from it.
+
+I put the small sphere and cylinder in separate rear slots calculated from the detected bay walls. After each release the robot backs out and looks again. If both checks pass, it searches for the large sphere, extends the forks and tries to place it near the entrance. The entire sphere needs to clear the inner edge of the strip. Nav2 takes the cylinder to the entrance. A bounded turn aligns the gripper with the opening before entry. I use the detected bay axis to steer the last straight section through the velocity smoother and collision monitor. Both scans must confirm the load and a clear path before the robot advances. If the lane is blocked, the robot can lower green only when its position leaves a clear slot for blue. On a green-only restart it rechecks red after backing out. It checks the estimated cylinder centre against the strip and walls before release, then checks the remaining space for blue after reversing. I use both observed placements to adjust the blue drop sideways. An uncertain grip or placement stops the sequence. The two earlier 2/3 scores apply to the original gripper run only. The combined cycle still needs a checker result.
+
+On my VM a missed collision monitor heartbeat cancelled the first carry. I increased the navigation heartbeat timeout from 10 to 30 seconds for subsequent launches. This can delay detection of a failed node. The drive watchdog and collision checks remain enabled. For a restart of the mission node alone, I only resume with the first sphere still lifted and both rear slots empty.
 
 ## Run the two deliveries
 
@@ -176,7 +190,7 @@ The robot once stopped after lifting the red sphere. In the model, the slider ho
 | Motion | Command setting |
 | --- | ---: |
 | Search and open-floor delivery | 0.50 m/s |
-| Nav2 initial setting and near-pickup setting | 0.18 m/s |
+| Original two-object launch initial speed and near-pickup setting | 0.18 m/s |
 | Final alignment with the jaws | 0.12 m/s |
 | Bay entry | 0.22 m/s |
 | Reverse after release | 0.16 m/s |
@@ -195,7 +209,7 @@ I tested retractable forks on the empty start pad before attempting a lift with 
 ros2 launch "$PWD/launch/blue_forks.launch.py"
 ```
 
-The [test](abhishekbot_teleop/abhishekbot_teleop/check_forks.py) commands each of the three slides per side to extend 114 mm (342 mm total per fork), moves each jaw 55 mm inward and requests a 15 mm lift. It then lowers, opens and retracts. The [joint feedback check passed](results/empty_fork_check.txt). This tests unloaded motion only. Lifting and carrying the blue sphere remain unverified. The regular delivery launch keeps the original gripper.
+The [test](abhishekbot_teleop/abhishekbot_teleop/check_forks.py) commands each of the three slides per side to extend 114 mm (342 mm total per fork), moves each jaw 55 mm inward and requests a 15 mm lift. It then lowers, opens and retracts. The [joint feedback check passed](results/empty_fork_check.txt). This tests unloaded motion only. I then tested the lift with the sphere on the forks. The regular delivery launch keeps the original gripper.
 
 ### Autonomous search trial
 
@@ -244,3 +258,15 @@ These check the detection geometry, placement logic, expanded model and controll
 ## Credits
 
 I used the [course assessment world and checker](https://github.com/sameerkishore/ros2_assessment_world) and adapted the [PushBot navigation configuration](https://github.com/sameerkishore/pde4430-pushbot) for my [robot](urdf/pde4430_mobile_robot.urdf.xacro). The [Nav2 settings](config/nav2_params.yaml), maps, control nodes and launch files for these trials are included here.
+
+### Blue sphere delivery trial
+
+The [stationary pickup](results/blue_pickup.txt) showed 9.9 mm of joint travel and an estimated 7.4 mm rise from the scans. A separate Gazebo check measured 7.9 mm of floor clearance. This confirms the lift only.
+
+From the repository root in a sourced workspace, start a fresh trial with
+
+```bash
+ros2 launch "$PWD/launch/blue_delivery.launch.py"
+```
+
+The robot looks for the large sphere using both lidars and finds the bay from its walls on the saved map. Once the forks lift the sphere, the navigation footprint expands to cover the load. I set the open-floor limit to 0.50 m/s and bay entry to 0.22 m/s. Alignment stays capped at 0.12 m/s and Nav2 retreat at 0.16 m/s. Nav2 can slow down for turns and obstacles. The robot checks alignment before lowering the forks, opening the supports and retracting them. It then backs away for another scan. I use the course checker separately to score placement.

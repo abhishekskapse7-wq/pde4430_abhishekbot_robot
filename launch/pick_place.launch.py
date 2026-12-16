@@ -15,7 +15,7 @@ from launch_ros.actions import Node, SetParametersFromFile
 from launch_ros.parameter_descriptions import ParameterValue
 
 
-def pickup_params(repo):
+def pickup_params(repo, fast=False):
     """Use gentler motion and account for the carried object in both costmaps."""
     params = yaml.safe_load((repo/'config/nav2_params.yaml').read_text())
     params['amcl']['ros__parameters']['scan_topic'] = '/carry/scan'
@@ -31,12 +31,17 @@ def pickup_params(repo):
     controller['progress_checker'].update(required_movement_radius=0.15,
                                           movement_time_allowance=18.0)
     controller['general_goal_checker'].update(xy_goal_tolerance=0.09, yaw_goal_tolerance=0.14)
+    if fast:
+        controller['FollowPath'].update(desired_linear_vel=.50,
+                                        rotate_to_heading_angular_vel=.75)
+        controller['general_goal_checker'].update(xy_goal_tolerance=.055,
+                                                 yaw_goal_tolerance=.09)
     with NamedTemporaryFile(mode='w', suffix='.yaml', delete=False) as f:
         yaml.safe_dump(params, f)
         return f.name
 
 
-def make_trial(blue=False):
+def make_trial(blue=False, deliver_blue=False, all_three=False):
     """Start localisation and the delivery mission in stages."""
     folder = Path(__file__).resolve().parent
     repo = folder.parent
@@ -54,20 +59,24 @@ def make_trial(blue=False):
         if b'All three objects spawned.' not in lines[key]:
             return
         started = True
-        common = {'params_file': pickup_params(repo), 'use_sim_time': 'true',
+        common = {'params_file': pickup_params(repo, fast=deliver_blue), 'use_sim_time': 'true',
                   'use_composition': 'False', 'autostart': 'true'}
         gate = Node(package='abhishekbot_perception', executable='wait_for_map',
                     parameters=[{'use_sim_time': True}], output='screen')
-        mission = Node(
-            package='abhishekbot_perception', executable='blue_pick',
-            parameters=[{'use_sim_time': True}], output='screen') if blue else (
-            Node(package='abhishekbot_perception', executable='pick_place',
-                 parameters=[{'use_sim_time': True, 'object_kind': LaunchConfiguration('target'),
-                              'sequence': ParameterValue(LaunchConfiguration('sequence'),
-                                                         value_type=bool),
-                              'deliver': ParameterValue(LaunchConfiguration('deliver'),
-                                                        value_type=bool)}], output='screen')
-        )
+        options = {'use_sim_time': True}
+        executable = 'pick_place'
+        if all_three:
+            options.update(deliver=True, sequence=True, all_three=True, deliver_blue=True)
+        elif blue:
+            executable = 'blue_pick'
+            options.update(deliver_blue=deliver_blue)
+        else:
+            options.update(
+                object_kind=LaunchConfiguration('target'),
+                sequence=ParameterValue(LaunchConfiguration('sequence'), value_type=bool),
+                deliver=ParameterValue(LaunchConfiguration('deliver'), value_type=bool))
+        mission = Node(package='abhishekbot_perception', executable=executable,
+                       parameters=[options], output='screen')
 
         def start_navigation(result, context):
             """Launch navigation and pickup only after the map transform advances."""

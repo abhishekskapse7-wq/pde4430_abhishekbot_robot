@@ -11,7 +11,7 @@ setup(
     ],
     install_requires=['setuptools', 'numpy'],
     description=('Detect objects and the loading bay, '
-                 'then grasp and deliver the two smaller objects.'),
+                 'then use the jaws or forks to deliver each load.'),
     entry_points={'console_scripts': [
         'large_sphere = abhishekbot_perception.large_sphere:main',
         'search_sphere = abhishekbot_perception.search:main',
