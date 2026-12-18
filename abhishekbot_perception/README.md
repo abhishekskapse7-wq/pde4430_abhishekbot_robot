@@ -1,20 +1,27 @@
-# Large sphere detection trial
+# Detecting the large sphere with two LiDAR scans
 
-The first trial keeps the robot stationary. The detector estimates a candidate in the robot frame from scan geometry alone. It sends no motion commands.
+This is a stationary test. I use it to check whether the two scans agree on the same sphere before asking the robot to move.
 
 ## Run
 
-From the Ubuntu workspace, build the package once.
+Follow the [workspace setup](../README.md#set-up-the-workspace) and [build instructions](../README.md#run-all-three-deliveries) first. In one terminal, start the arena with the course objects.
 
 ```bash
 source /opt/ros/jazzy/setup.bash
 cd ~/pde4430_ws
-colcon build --symlink-install --packages-select abhishekbot_perception
 source install/setup.bash
+ros2 launch "$PWD/src/pde4430_abhishekbot_robot/launch/assessment_demo.launch.py"
+```
+
+In a second terminal, start the detector. Leave keyboard control and Nav2 off.
+
+```bash
+source /opt/ros/jazzy/setup.bash
+source ~/pde4430_ws/install/setup.bash
 ros2 run abhishekbot_perception large_sphere --ros-args -p use_sim_time:=true
 ```
 
-Keep the arena running with objects and both scan topics on the sensor bridge. For a fresh session, launch the repository's `assessment_demo.launch.py`. Leave keyboard teleop and Nav2 goals off during the trial.
+In a third sourced terminal, run `ros2 topic echo /large_sphere/candidate --once`. The point is relative to the robot. The detector publishes the estimated centre when it finds one matching arc in the upper scan. Check its log for `both scans agree` or `main only`.
 
 ## Approach
 
@@ -26,10 +33,4 @@ The scan offsets and heights come from the fixed URDF joints. The method assumes
 
 ## Test the detector
 
-I used synthetic scans to check the effect of occlusion, competing arcs and invalid returns. To run the perception tests from the repository root with NumPy installed, use the following command.
-
-```bash
-(cd abhishekbot_perception && python3 -m unittest discover -s test)
-```
-
-See the [search trial](../README.md#autonomous-search-trial) for the measured range and the [pickup trial](../README.md#run-the-two-deliveries) for the two smaller objects.
+I used synthetic scans to check occlusion, competing arcs and invalid returns. See [functional tests](../README.md#functional-tests) for the test commands and [individual trials](../README.md#individual-trials) for the pickup and delivery launches.
