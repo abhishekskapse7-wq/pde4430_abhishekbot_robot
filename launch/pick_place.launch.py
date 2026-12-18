@@ -32,10 +32,15 @@ def pickup_params(repo, fast=False):
                                           movement_time_allowance=18.0)
     controller['general_goal_checker'].update(xy_goal_tolerance=0.09, yaw_goal_tolerance=0.14)
     if fast:
+        params['bt_navigator']['ros__parameters']['default_server_timeout'] = 1000
+        params['amcl']['ros__parameters'].update(
+            update_min_d=.05, update_min_a=.065, max_beams=120,
+            alpha1=.06, alpha2=.06, alpha3=.06, alpha4=.06,
+            sigma_hit=.10, z_hit=.8, z_rand=.2)
         controller['FollowPath'].update(desired_linear_vel=.50,
                                         rotate_to_heading_angular_vel=.75)
-        controller['general_goal_checker'].update(xy_goal_tolerance=.055,
-                                                 yaw_goal_tolerance=.09)
+        # Keep the goal tolerances that delivered red and green. Tighter values made
+        # Nav2 circle the goal, and later checks only need 0.15 m and 0.21 rad.
     with NamedTemporaryFile(mode='w', suffix='.yaml', delete=False) as f:
         yaml.safe_dump(params, f)
         return f.name

@@ -72,6 +72,12 @@ def mission(nav, placed=()):
     jaws = nav.create_publisher(Float64, '/gripper/position_cmd', 1)
     lift = nav.create_publisher(Float64, '/gripper/lift_cmd', 1)
     rails = nav.create_publisher(JointTrajectory, '/fork_controller/joint_trajectory', 1)
+    from control_msgs.action import FollowJointTrajectory
+    from controller_manager_msgs.srv import SwitchController
+    from rclpy.action import ActionClient
+    fork_action = ActionClient(nav, FollowJointTrajectory,
+                               '/fork_controller/follow_joint_trajectory')
+    switcher = nav.create_client(SwitchController, '/controller_manager/switch_controller')
     nav.fork_state = None
     nav.create_subscription(JointState, '/joint_states',
                             lambda m: setattr(nav, 'fork_state', m), qos_profile_sensor_data)
@@ -166,10 +172,10 @@ def mission(nav, placed=()):
         samples = []
         a = b = nav.now()
         for _ in ticks(2.5):
-            u, l = stamp(nav.upper), stamp(nav.lower)
-            if min(u-a, l-b) <= 0 or abs(u-l) > 120000000:
+            up, low = stamp(nav.upper), stamp(nav.lower)
+            if min(up-a, low-b) <= 0 or abs(up-low) > 120000000:
                 continue
-            a, b = u, l
+            a, b = up, low
             gap = estimate_gap(nav.upper, nav.lower)
             if gap is not None:
                 samples.append(gap)
@@ -179,33 +185,76 @@ def mission(nav, placed=()):
                 samples.pop(0)
         raise RuntimeError('No stable height estimate. Inspect the sphere in Gazebo.')
 
-    def actuate(label, pub, value, duration, expected):
+    def send_rails(value, duration):
+        """Command the rails through the controller's action, else its topic."""
+        point = JointTrajectoryPoint(positions=[value]*6,
+                                     time_from_start=Duration(seconds=duration).to_msg())
+        trajectory = JointTrajectory(joint_names=RAILS, points=[point])
+        if fork_action.wait_for_server(timeout_sec=2.):
+            goal = FollowJointTrajectory.Goal()
+            goal.trajectory = trajectory
+            future = fork_action.send_goal_async(goal)
+            for _ in ticks(3.):
+                if future.done():
+                    break
+            if future.done() and future.result() is not None and future.result().accepted:
+                nav.info('Fork controller accepted the rail goal.')
+                return
+            nav.info('Fork controller did not accept the rail goal. Using its topic.')
+        rails.publish(trajectory)
+
+    def restart_forks():
+        """Deactivate and reactivate only the fork controller to clear a stuck state."""
+        if not switcher.wait_for_service(timeout_sec=5.):
+            nav.info('Controller manager switch service unavailable.')
+            return
+        for off, on in ((['fork_controller'], []), ([], ['fork_controller'])):
+            request = SwitchController.Request()
+            request.deactivate_controllers, request.activate_controllers = off, on
+            request.strictness = SwitchController.Request.BEST_EFFORT
+            future = switcher.call_async(request)
+            for _ in ticks(5.):
+                if future.done():
+                    break
+            ok = future.done() and future.result() is not None and future.result().ok
+            nav.info(f'Fork controller {"stopped" if off else "started"}: '
+                     f'{"ok" if ok else "unconfirmed"}.')
+
+    def actuate(label, pub, value, duration, expected, extra=3., rail_tol=.006):
         """Wait for all joints to settle, allowing some lift deflection under load."""
         nav.info(label)
         if not pub.get_subscription_count():
             raise RuntimeError('Missing actuator subscriber.')
         if pub is rails:
-            point = JointTrajectoryPoint(positions=[value]*6,
-                                         time_from_start=Duration(seconds=duration).to_msg())
-            pub.publish(JointTrajectory(joint_names=RAILS, points=[point]))
+            send_rails(value, duration)
         else:
             pub.publish(Float64(data=value))
         stable = 0
-        for elapsed in ticks(duration+3.):
+        for elapsed in ticks(duration+extra):
             q = joints()
-            good = (all(abs(q[k]-expected[0]) < .003 for k in RAILS)
+            good = (all(abs(q[k]-expected[0]) < rail_tol for k in RAILS)
                     and all(abs(q[k]-expected[1]) < .006 for k in FINGERS)
                     and abs(q[LIFT]-expected[2]) < (.008 if pub is lift and value > 0 else .003))
             stable = stable+1 if good and elapsed >= duration else 0
             if stable >= 5:
                 return q
-        raise RuntimeError(f'{label} unconfirmed. Lift {q[LIFT]*1000:.1f} mm.')
+        state = ', '.join(f'{k.replace("_joint", "")} {1000*q[k]:.1f}'
+                          for k in RAILS+FINGERS+[LIFT])
+        raise RuntimeError(f'{label} unconfirmed. Joints in mm: {state}.')
 
     def release(phase):
         """Lower the ball before opening the supports and retracting the rails."""
         if phase == 'lower':
+            for elapsed in ticks(3.):
+                joints()
+                u = min(1., elapsed/3.)
+                lift.publish(Float64(data=.015*(1.-u*u*(3.-2.*u))))
             actuate('Lower forks', lift, 0., .7, (.114, .055, 0.))
         elif phase == 'open':
+            for elapsed in ticks(1.5):
+                joints()
+                u = min(1., elapsed/1.5)
+                jaws.publish(Float64(data=.055*(1.-u*u*(3.-2.*u))))
             actuate('Open supports', jaws, 0., .8, (.114, 0., 0.))
         elif phase == 'retract':
             actuate('Retract rails', rails, 0., 1.6, (0., 0., 0.))
@@ -224,7 +273,16 @@ def mission(nav, placed=()):
         before = measure()
         if abs(before) > .005:
             raise RuntimeError('Could not establish a floor-level baseline.')
-        actuate('Extending forks under the sphere.', rails, .114, 1.6, (.114, 0., 0.))
+        try:
+            actuate('Extending forks under the sphere.', rails, .114, 1.6, (.114, 0., 0.),
+                    extra=8., rail_tol=.006)
+        except RuntimeError as exc:
+            # Report which joint fell short, restart the fork controller and try once more.
+            nav.info(f'{exc} Restarting the fork controller to retry once.')
+            restart_forks()
+            actuate('Retract rails', rails, 0., 1.6, (0., 0., 0.), extra=8., rail_tol=.006)
+            actuate('Extending forks under the sphere (retry).', rails, .114, 2.4,
+                    (.114, 0., 0.), extra=10., rail_tol=.006)
         if abs(measure()-before) > .004:
             raise RuntimeError('Sphere shifted during extension.')
         actuate('Closing supports.', jaws, .055, .7, (.114, .055, 0.))
@@ -254,7 +312,11 @@ def mission(nav, placed=()):
     else:
         raise RuntimeError('Waiting for fork hardware timed out.')
     q = joints()
-    if any(abs(q[k]) > .006 for k in RAILS+FINGERS+[LIFT]):
+    from .blue_delivery import fork_loaded
+    if placed and delivery is not None and fork_loaded(q):
+        nav.info('Blue is already on the forks. Continuing the delivery.')
+        return delivery.run(joints, measure, release, ticks, velocity)
+    if any(abs(q[k]) > .010 for k in RAILS) or any(abs(q[k]) > .006 for k in FINGERS+[LIFT]):
         raise RuntimeError('Start with open jaws and stowed forks.')
     try:
         if placed:

@@ -23,7 +23,9 @@ class SimDeadline:
             return True
         if stamp > self.last:
             self.last, self.advanced = stamp, wall
-        return wall-self.advanced > 45.
+        # Only a clock frozen for 4 real minutes counts as stalled. A one-CPU VM with
+        # the Gazebo window open can run 40 times slower than real time.
+        return wall-self.advanced > 240.
 
 
 def choose_view(grid, pose, visited):
@@ -203,7 +205,14 @@ def main(args=None, mission=None):
                 raise RuntimeError('Nav2 rejected the viewpoint.')
             self.moving_to_view = True
             started = self.now()
-            deadline = SimDeadline(started, 45., monotonic())
+            # The one-CPU VM drives slowly. Allow 45 s plus 40 s per metre to the goal.
+            try:
+                here = self.buffer.lookup_transform('map', 'base_footprint', Time()).transform
+                distance = hypot(x-here.translation.x, y-here.translation.y)
+            except TransformException:
+                distance = 3.
+            limit = 45.+40.*min(6., distance)
+            deadline = SimDeadline(started, limit, monotonic())
             report = monotonic()+12.
             while not self.isTaskComplete():
                 if monotonic() >= report:

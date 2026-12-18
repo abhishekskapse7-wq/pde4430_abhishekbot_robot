@@ -29,12 +29,18 @@ def make_arena(fork_test=False, blue=False):
         params = yaml.safe_load(Path(config).read_text())
         params['controller_manager']['ros__parameters']['fork_controller'] = {
             'type': 'joint_trajectory_controller/JointTrajectoryController'}
+        rails = [f'{side}_rail_{i}_joint' for side in ('left', 'right') for i in range(1, 4)]
+        # Effort with a PID loop, as for the jaws and lift. Position commands left the
+        # slides at 0 in the slow simulation although the controller accepted them.
         params['fork_controller'] = {'ros__parameters': {
             'use_sim_time': True,
-            'joints': [f'{side}_rail_{i}_joint'
-                       for side in ('left', 'right') for i in range(1, 4)],
-            'command_interfaces': ['position'],
-            'state_interfaces': ['position', 'velocity']}}
+            'joints': rails,
+            'command_interfaces': ['effort'],
+            'state_interfaces': ['position', 'velocity'],
+            'interpolate_from_desired_state': True,
+            'gains': {j: {'p': 600.0, 'i': 40.0, 'd': 15.0, 'i_clamp_max': 5.0,
+                          'i_clamp_min': -5.0, 'u_clamp_max': 18.0, 'u_clamp_min': -18.0}
+                      for j in rails}}}
         with tempfile.NamedTemporaryFile(mode='w', suffix='.yaml', delete=False) as tmp:
             yaml.safe_dump(params, tmp)
             config = tmp.name
@@ -52,7 +58,7 @@ def make_arena(fork_test=False, blue=False):
     )
     controllers = Node(
         package='controller_manager', executable='spawner', output='screen',
-        arguments=['joint_state_broadcaster', 'diff_drive_controller',
+        arguments=['joint_state_broadcaster', 'wheel_controller',
                    'jaw_controller', 'lift_controller', *extra, '--activate-as-group',
                    '--param-file', config, '--controller-manager-timeout', '180',
                    '--service-call-timeout', '60', '--switch-timeout', '60'],
@@ -89,8 +95,9 @@ def make_arena(fork_test=False, blue=False):
         DeclareLaunchArgument('spawn_objects', default_value='false'),
         IncludeLaunchDescription(
             PythonLaunchDescriptionSource(str(arena / 'launch/assessment_bay.launch.py')),
-            launch_arguments={'spawn_objects': LaunchConfiguration('spawn_objects'),
-                              'headless': LaunchConfiguration('headless', default='false')}.items(),
+            launch_arguments={
+                'spawn_objects': LaunchConfiguration('spawn_objects'),
+                'headless': LaunchConfiguration('headless', default='false')}.items(),
         ),
         Node(package='robot_state_publisher', executable='robot_state_publisher',
              parameters=[clock, {'robot_description': ParameterValue(model, value_type=str)}],
@@ -101,6 +108,7 @@ def make_arena(fork_test=False, blue=False):
                         '/object_scan@sensor_msgs/msg/LaserScan[gz.msgs.LaserScan'],
              output='screen'),
         Node(package='abhishekbot_teleop', executable='drive_watchdog',
+             on_exit=[EmitEvent(event=Shutdown(reason='Wheel command watchdog exited.'))],
              parameters=[clock], output='screen'),
         RegisterEventHandler(OnProcessExit(target_action=controllers, on_exit=after_controllers)),
         RegisterEventHandler(OnProcessExit(target_action=spawn, on_exit=after_spawn)),

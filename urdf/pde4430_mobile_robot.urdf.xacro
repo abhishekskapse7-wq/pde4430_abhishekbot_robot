@@ -871,6 +871,23 @@
     <xacro:fork_stage side="${side}" sign="${sign}" stage="3" parent="${side}_rail_2"/>
   </xacro:macro>
   <xacro:if value="$(arg forks)">
+    <!-- A 40 x 200 x 32 mm steel insert inside the rear chassis keeps load on
+         the drive axle when the 1 kg ball projects ahead of the front caster.
+         The chassis collision box already encloses the entire insert. -->
+    <joint name="fork_ballast_joint" type="fixed">
+      <parent link="base_link"/><child link="fork_ballast"/>
+      <origin xyz="-0.205 0 -0.005"/>
+    </joint>
+    <link name="fork_ballast">
+      <inertial>
+        <mass value="2.0"/>
+        <inertia ixx="0.00683733" ixy="0" ixz="0" iyy="0.00043733" iyz="0" izz="0.00693333"/>
+      </inertial>
+      <visual>
+        <geometry><box size="0.04 0.20 0.032"/></geometry>
+        <material name="metal"/>
+      </visual>
+    </link>
     <xacro:fork_side side="left" sign="1"/>
     <xacro:fork_side side="right" sign="-1"/>
   </xacro:if>
@@ -1191,7 +1208,8 @@
     <preserveFixedJoint>true</preserveFixedJoint>
   </gazebo>
 
-  <!-- The six slide commands exist only when the fork hardware is enabled. -->
+  <!-- The six slide commands exist only when the fork hardware is enabled. Like the jaws and
+       lift, the slides take effort commands from a PID loop in the trajectory controller. -->
   <xacro:macro name="controlled_joint" params="name interface limit">
     <joint name="${name}">
       <command_interface name="${interface}">
@@ -1223,27 +1241,27 @@
     <xacro:passive_joint name="rear_caster_wheel_joint"/>
     <xacro:if value="$(arg forks)">
       <joint name="left_rail_1_joint">
-        <command_interface name="position"><param name="min">0</param><param name="max">0.115</param></command_interface>
+        <command_interface name="effort"><param name="min">-18</param><param name="max">18</param></command_interface>
         <state_interface name="position"/><state_interface name="velocity"/>
       </joint>
       <joint name="left_rail_2_joint">
-        <command_interface name="position"><param name="min">0</param><param name="max">0.115</param></command_interface>
+        <command_interface name="effort"><param name="min">-18</param><param name="max">18</param></command_interface>
         <state_interface name="position"/><state_interface name="velocity"/>
       </joint>
       <joint name="left_rail_3_joint">
-        <command_interface name="position"><param name="min">0</param><param name="max">0.115</param></command_interface>
+        <command_interface name="effort"><param name="min">-18</param><param name="max">18</param></command_interface>
         <state_interface name="position"/><state_interface name="velocity"/>
       </joint>
       <joint name="right_rail_1_joint">
-        <command_interface name="position"><param name="min">0</param><param name="max">0.115</param></command_interface>
+        <command_interface name="effort"><param name="min">-18</param><param name="max">18</param></command_interface>
         <state_interface name="position"/><state_interface name="velocity"/>
       </joint>
       <joint name="right_rail_2_joint">
-        <command_interface name="position"><param name="min">0</param><param name="max">0.115</param></command_interface>
+        <command_interface name="effort"><param name="min">-18</param><param name="max">18</param></command_interface>
         <state_interface name="position"/><state_interface name="velocity"/>
       </joint>
       <joint name="right_rail_3_joint">
-        <command_interface name="position"><param name="min">0</param><param name="max">0.115</param></command_interface>
+        <command_interface name="effort"><param name="min">-18</param><param name="max">18</param></command_interface>
         <state_interface name="position"/><state_interface name="velocity"/>
       </joint>
     </xacro:if>

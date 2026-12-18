@@ -1,6 +1,6 @@
 # AbhishekBot navigation on ROS 2 Jazzy.
 # Adapted from the PDE4430 PushBot settings and the Nav2 bringup example.
-# The watchdog forwards TwistStamped to diff_drive_controller. AMCL starts at the pad.
+# The watchdog converts TwistStamped to wheel speeds. AMCL starts at the pad.
 # For deliveries, pick_place.launch.py adjusts the footprint, scan topics,
 # progress checks and goal tolerances. The pickup node sets the cruise speed.
 
@@ -297,7 +297,7 @@ velocity_smoother:
     stamp_smoothed_velocity_with_smoothing_time: False
     scale_velocities: False
     feedback: "OPEN_LOOP"
-    # The configured forward limit matches the diff_drive_controller limit.
+    # The configured forward limit matches the watchdog limit.
     max_velocity: [0.5, 0.0, 2.0]
     min_velocity: [-0.5, 0.0, -2.0]
     max_accel: [1.0, 0.0, 3.0]

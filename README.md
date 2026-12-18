@@ -129,18 +129,19 @@ flowchart TB
   nav2 -- /cmd_vel --> watchdog[drive_watchdog]
   mission -- /cmd_vel for final centring --> watchdog
   teleop[teleop_with_flaps] -- /cmd_vel --> watchdog
-  watchdog -- /drive/guarded_cmd_vel --> ddc[diff_drive_controller]
+  watchdog -- /wheel_controller/commands --> wheels[wheel_controller]
   mission -- /gripper/position_cmd and /gripper/lift_cmd --> grip[gripper_targets]
   teleop -- /gripper/position_cmd --> grip
   grip -- JointTrajectory --> jl[jaw_controller and lift_controller]
-  ddc --> hw
+  wheels --> hw
   jl --> hw
   hw --> jsb[joint_state_broadcaster]
   jsb -- /joint_states --> mission
   jsb -- /joint_states --> payload
   jsb -- /joint_states --> rsp[robot_state_publisher]
-  ddc -- /odom and odom to base_footprint TF --> nav2
-  ddc -- /odom --> mission
+  jsb -- /joint_states --> watchdog
+  watchdog -- /odom and odom to base_footprint TF --> nav2
+  watchdog -- /odom --> mission
   nav2 -- /global_costmap/costmap --> mission
 ```
 
@@ -156,7 +157,7 @@ flowchart TB
 | `detect_bay` | `/map` | Publishes `/loading_bay/entrance` (PoseStamped) for the RViz test. Delivery calls the same wall detection function directly |
 | `large_sphere` | Both scans | Publishes `/large_sphere/candidate` (PointStamped) relative to the robot while stationary |
 | `search_sphere` | Both scans, `/odom`, `/amcl_pose`, TF and global costmap | Sends Nav2 goals and publishes `/large_sphere/map_candidate` (PointStamped) in the map frame |
-| `drive_watchdog` | `/cmd_vel` (TwistStamped) | Forwards fresh commands to `/drive/guarded_cmd_vel` and stops the base on timeout |
+| `drive_watchdog` | `/cmd_vel`, `/joint_states` | Sends wheel speeds to `/wheel_controller/commands`, publishes `/odom` and TF, and stops on stale input |
 | `gripper_targets` | `/gripper/position_cmd`, `/gripper/lift_cmd` (Float64, metres) | Sends JointTrajectory messages to `/jaw_controller/joint_trajectory` and `/lift_controller/joint_trajectory` |
 | `teleop_with_flaps` | Keyboard | Publishes velocity and jaw commands for manual tests |
 | `check_control` | Scans, odometry and joint states | Tests motion and feedback on the empty start pad |
@@ -166,7 +167,7 @@ The scans use LaserScan, the map and costmap use OccupancyGrid, wheel odometry u
 
 ### Controllers and navigation
 
-- **[ros2_control](config/controllers.yaml)** sets the controller manager update rate to 200 Hz. The joint state broadcaster is configured for 50 Hz. The differential drive controller uses wheel feedback and is set to publish odometry and the `odom` to `base_footprint` transform at 30 Hz. `robot_state_publisher` uses the same Xacro model as Gazebo to publish the robot link transforms.
+- **[ros2_control](config/controllers.yaml)** sets the controller manager update rate to 200 Hz. The joint state broadcaster is configured for 50 Hz. `wheel_controller` commands both wheel joints. `drive_watchdog` uses wheel feedback to publish odometry and the `odom` to `base_footprint` transform. `robot_state_publisher` uses the same Xacro model as Gazebo to publish the robot link transforms.
 - **Jaw and lift trajectory controllers** command effort. This lets the jaws stop short if an object resists closure. I infer a grip from both finger positions and check the lift height while carrying. The robot has no contact force sensor. A jam could produce similar readings, so I check placement again after release.
 - **[Nav2](config/nav2_params.yaml)** uses NavFn to plan around obstacles and Regulated Pure Pursuit to slow on bends and near the goal. I use Simple Commander to send goals, monitor progress and cancel failed actions. The velocity smoother and collision monitor process Nav2 commands. BackUp reverses the robot out of the bay.
 - **SLAM Toolbox and AMCL** let me reuse a map of the empty arena. The map server publishes the saved grid. AMCL uses the upper scan and odometry transforms to correct drift. Both scans feed the costmaps. During delivery I filter the estimated load from these scans while retaining the raw readings for detection.
@@ -177,7 +178,7 @@ The [delivery launch](launch/pick_place.launch.py) starts the [arena](launch/ass
 
 Once `wait_for_map` reports a live transform, Nav2 navigation and the mission start. The robot waits for active navigation, scans, odometry, the costmap and gripper feedback before moving.
 
-- The watchdog rejects commands older than 0.35 s of simulation time. It also checks for 3 s of silence on the wall clock. The drive controller also has a 0.35 s timeout.
+- The watchdog stops the wheels when commands exceed 0.35 s or wheel feedback exceeds 0.25 s in simulation time. It also stops them if the simulation clock stalls for 30 real seconds.
 - During delivery, both costmaps include extra space in front for the load. The collision monitor uses the filtered upper scan. Final alignment sends commands directly to the watchdog and checks both raw scans for unexpected obstacles near the jaws. Manual control also goes directly to the watchdog. I keep teleop off during autonomous tests.
 - The mission checks for stale inputs, timeouts and loss of grip. On a handled failure it requests a stop and cancels any outstanding navigation action. I inspect the payload before restarting.
 

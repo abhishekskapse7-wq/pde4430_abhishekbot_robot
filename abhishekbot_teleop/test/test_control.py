@@ -1,13 +1,14 @@
 """Check the trial controller wiring and the two gripper command paths."""
 
+from math import pi
 from pathlib import Path
 import unittest
 from xml.etree import ElementTree as ET
 
+from abhishekbot_teleop.drive_watchdog import expired, integrate, RADIUS, TRACK, wheel_rates
+from abhishekbot_teleop.gripper_targets import plan
 import xacro
 import yaml
-
-from abhishekbot_teleop.gripper_targets import plan
 
 
 class ControlTests(unittest.TestCase):
@@ -35,14 +36,31 @@ class ControlTests(unittest.TestCase):
         self.assertEqual(len(self.robot.findall('ros2_control/joint/command_interface')), 5)
 
     def test_drive(self):
-        """Only the wheel controller provides odometry."""
-        drive = self.config['diff_drive_controller']['ros__parameters']
-        self.assertFalse(drive['open_loop'])
-        self.assertTrue(drive['enable_odom_tf'])
-        for side in ('left', 'right'):
-            name, = drive[side + '_wheel_names']
+        """Check controller type, wheel order, interfaces and speed."""
+        cfg = self.config
+        manager = cfg['controller_manager']['ros__parameters']
+        expected = 'velocity_controllers/JointGroupVelocityController'
+        self.assertEqual(manager['wheel_controller']['type'], expected)
+        names = cfg['wheel_controller']['ros__parameters']['joints']
+        self.assertEqual(names, ['left_wheel_joint', 'right_wheel_joint'])
+        for name in names:
             joint = self.robot.find(f"ros2_control/joint[@name='{name}']")
             self.assertEqual(joint.find('command_interface').get('name'), 'velocity')
+        left, right = wheel_rates(2., 0.)
+        self.assertAlmostEqual(left * RADIUS, .50)
+        self.assertEqual(left, right)
+        self.assertLess(*wheel_rates(.2, .5))
+
+    def test_axle_and_timeouts(self):
+        """Check odometry during a quarter turn and the stale command guard."""
+        arc = pi * TRACK / (4 * RADIUS)
+        (x, y, yaw), _, _ = integrate((0., 0., 0.), -arc, arc)
+        self.assertAlmostEqual(x, -.08)
+        self.assertAlmostEqual(y, .08)
+        self.assertAlmostEqual(yaw, pi / 2)
+        self.assertFalse(expired(5.2, 91., 5., 90.9))
+        self.assertTrue(expired(5.4, 91., 5., 90.9))
+        self.assertTrue(expired(5.2, 121., 5., 90.9))
 
     def test_effort(self):
         """Both fingers resist contact and only the lift uses gravity compensation."""

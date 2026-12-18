@@ -103,7 +103,7 @@ def main(args=None):
                 drive(.10)
                 last = now()
         else:
-            raise RuntimeError('No forward progress. Check /drive/guarded_cmd_vel and /odom.')
+            raise RuntimeError('No motion. Check /wheel_controller/commands and /odom.')
         drive()
         stop = now()
         deadline = monotonic() + 40
