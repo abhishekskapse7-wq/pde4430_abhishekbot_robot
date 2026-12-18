@@ -15,7 +15,7 @@ The project runs on Ubuntu 24.04 with ROS 2 Jazzy and Gazebo Harmonic. These com
 ```bash
 mkdir -p ~/pde4430_ws/src
 cd ~/pde4430_ws/src
-git clone -b feature/blue-sphere https://github.com/abhishekskapse7-wq/pde4430_abhishekbot_robot.git
+git clone -b main https://github.com/abhishekskapse7-wq/pde4430_abhishekbot_robot.git
 git clone https://github.com/sameerkishore/ros2_assessment_world.git
 ```
 
@@ -43,10 +43,20 @@ source install/setup.bash
 cd src/pde4430_abhishekbot_robot
 ```
 
-Choose one way to start the mission.
+### Main launch command
 
-- **With the Gazebo window** run `ros2 launch "$PWD/launch/all_three.launch.py"`.
-- **With the course checker** use the block below. I used this option on VirtualBox to run Gazebo headless and save the mission and score in one log.
+Once the workspace is built, I use this command to open Gazebo and run the full sequence from a fresh terminal. The robot delivers the red sphere first, followed by the green cylinder and finally the blue sphere.
+
+```bash
+source /opt/ros/jazzy/setup.bash
+source ~/pde4430_ws/install/setup.bash
+cd ~/pde4430_ws/src/pde4430_abhishekbot_robot
+ros2 launch "$PWD/launch/all_three.launch.py"
+```
+
+### Run the full mission with the course checker
+
+For a scored run, use the block below instead of the command above. Start in the repository root with the workspace sourced and any previous simulation closed. This launches Gazebo headless, runs all three deliveries and saves the checker output alongside the mission log.
 
 ```bash
 run=$(mktemp -d "$HOME/abhishekbot-run-XXXXXX")
@@ -107,9 +117,19 @@ The [fixed](results/bay_status_ros2_control.txt) and [seed 42](results/random_se
 
 ## Robot design
 
-The [robot](urdf/pde4430_mobile_robot.urdf.xacro) starts with the forks retracted. Its 0.485 m × 0.386 m footprint fits the 0.5 m square pad. The jaws open to 0.26 m, enough for either 0.20 m object. The blue sphere is 0.60 m across, so I support it from below. Each fork has three slides that extend 114 mm each. A 2 kg counterweight inside the rear chassis helps keep the drive wheels loaded during turns.
+The [robot](urdf/pde4430_mobile_robot.urdf.xacro) starts with its forks retracted. Its 0.485 m × 0.386 m footprint fits the 0.5 m square start pad.
 
 I use the known start pad pose to initialise AMCL. The mission finds the bay in the saved map and the objects in live scans. Only the independent checker reads Gazebo object poses. The jaws and forks move each object by physical contact.
+
+### The extended gripper for the blue sphere
+
+**Why the original jaws struggled.** The jaws open to 0.26 m, which gave me enough room to pick up the red sphere and the green cylinder. Both are 0.20 m across. The blue sphere is 0.60 m across, so the jaws could not close around its widest point.
+
+**How I picked it up.** I added a retractable fork to each jaw so the gripper could support the sphere from underneath. Each fork has three sliding sections. I extend each section by 114 mm, giving 342 mm of extra reach per side. I then close the supports and command a 15 mm lift. A 2 kg counterweight inside the rear chassis helps keep the drive wheels loaded during turns.
+
+**Why the robot circled the bay.** Once pickup worked, the robot sometimes kept turning near the entrance while Nav2 tried to reach the exact approach pose. I changed the handover so Nav2 brings the robot close to the entrance and the robot then uses live LiDAR scans to line up with the opening.
+
+**How I checked the release.** Before lowering the sphere, the robot checks both bay walls and the space left by the first two objects. It lowers the forks, checks that the sphere is on the floor, opens the supports and retracts the forks. After reversing, it scans again. In the fixed-layout run, the centre of the blue sphere was 0.45 m inside the entrance and the independent checker confirmed **3/3 in the bay**.
 
 ## How the robot makes decisions
 
